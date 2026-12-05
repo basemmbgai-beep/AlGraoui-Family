@@ -102,6 +102,11 @@ jobs:
               os.remove(f)
           PY
           cd android
+          # Stable signing key so every APK can update the previous one
+          mkdir -p ~/.android && cp ../../debug.keystore ~/.android/debug.keystore
+          VC=$(( 10000 + ${{ github.run_number }} ))
+          sed -i "s/versionCode [0-9]*/versionCode $VC/; s/versionName \"[^\"]*\"/versionName \"${APP_V}\"/" app/build.gradle
+          grep -n "versionCode\|versionName" app/build.gradle
           chmod +x gradlew
           ./gradlew assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../../AlGraoui-Family.apk

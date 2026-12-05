@@ -5,6 +5,7 @@ const OFFLINE = 'data:text/html;charset=utf-8,' + encodeURIComponent(
   '<html dir="rtl"><body style="font-family:Segoe UI,Tahoma;background:#101614;color:#fff;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center">' +
   '<div><h2>لا يوجد اتصال بالإنترنت</h2><p>تأكد من الاتصال ثم اضغط F5 لإعادة المحاولة</p></div></body></html>');
 
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 let win;
 function createWindow() {
   win = new BrowserWindow({
