@@ -448,7 +448,7 @@ function renderHero(){
   h.classList.toggle("has-img",!!c.banner);h.style.backgroundImage=c.banner?`url("${c.banner}")`:"";
   const langs=`<div class="langs" role="group" aria-label="${t("language")}">${["ar","en","nl"].map(l=>`<button data-lang="${l}" class="${S.lang===l?"on":""}">${{ar:"عربي",en:"EN",nl:"NL"}[l]}</button>`).join("")}</div>`;
   h.innerHTML=`<div class="hero-row"><div class="brand"><div class="logo">${c.logo?`<img src="${esc(c.logo)}" alt="">`:`<img src="${IMG_MARK}" alt="AlGraoui Family">`}</div>
-    <div><h1>${esc(c.appName||t("appName"))}</h1><p>مهام - عائلة الغراوي</p></div></div>${S.screen==="home"?langs:`<button class="upback" data-act="upBack" aria-label="${t("back")}">${S.lang==="ar"?"→":"←"}<span>${t("back")}</span></button>`}</div>`;
+    <div><h1>${esc(c.appName||t("appName"))}</h1><p>مهام - عائلة الغراوي</p></div><span class="vtag" style="margin-inline-start:6px;align-self:flex-start;background:rgba(255,255,255,.22);color:#fff;border-radius:999px;padding:2px 9px;font:700 11px Cairo,system-ui,sans-serif;direction:ltr">V${APP_VERSION}</span></div>${S.screen==="home"?langs:`<button class="upback" data-act="upBack" aria-label="${t("back")}">${S.lang==="ar"?"→":"←"}<span>${t("back")}</span></button>`}</div>`;
 }
 
 /* ---------------- screens ---------------- */
