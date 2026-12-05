@@ -1358,11 +1358,15 @@ var REPO="basemmbgai-beep/AlGraoui-Family",APK="https://github.com/"+REPO+"/rele
 var TX={ar:{n:"يتوفر تحديث جديد",b:"تحديث",d:"جارٍ التنزيل",r:"اضغط لإعادة التشغيل والتثبيت",i:"تثبيت وإعادة التشغيل",x:"إغلاق",e:"تعذّر التحديث"},
 en:{n:"A new update is available",b:"Update",d:"Downloading",r:"Restart to install",i:"Install and restart",x:"Close",e:"Update failed"},
 nl:{n:"Er is een nieuwe update",b:"Updaten",d:"Downloaden",r:"Herstart om te installeren",i:"Installeren en herstarten",x:"Sluiten",e:"Update mislukt"}};
-var st=null,hidden=false,bar=null;
+var st=null,hidden=false,bar=null,pill=null;
 function L(){var l=(typeof S!=="undefined"&&S.lang)||"ar";return TX[l]||TX.ar}
 function ver(a,b){a=String(a).replace(/^v/,"").split(".");b=String(b).replace(/^v/,"").split(".");for(var i=0;i<3;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x>y?1:-1}return 0}
 function draw(){
- if(!st||hidden){if(bar){bar.remove();bar=null}return}
+ if(!st){if(bar){bar.remove();bar=null}if(pill){pill.remove();pill=null}return}
+ if(hidden){if(bar){bar.remove();bar=null}
+  if(!pill){pill=document.createElement("button");pill.style.cssText="position:fixed;top:10px;inset-inline-end:10px;z-index:9999;border:0;border-radius:999px;padding:8px 14px;font:700 13px Cairo,system-ui,sans-serif;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer";pill.onclick=function(){hidden=false;draw()};document.body.appendChild(pill)}
+  pill.textContent="⬆ "+L().b+(st.version?" "+st.version:"");return}
+ if(pill){pill.remove();pill=null}
  var t=L();
  if(!bar){bar=document.createElement("div");bar.style.cssText="position:fixed;top:0;left:0;right:0;z-index:9999;display:flex;gap:10px;align-items:center;justify-content:center;padding:10px 14px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font:600 14px Cairo,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)";document.body.appendChild(bar)}
  bar.textContent="";
