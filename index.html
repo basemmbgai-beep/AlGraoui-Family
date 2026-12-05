@@ -496,7 +496,7 @@ const SCREENS={
   const card=u=>`<button class="person" data-pickme="${esc(u.id)}">${av(u,"xl")}<span>${esc(dn(u))}</span>${u.pass?`<span class="lock">🔒</span>`:""}</button>`;
   const all=sortedUsers(),par=all.filter(u=>["admin","parent"].includes(u.role)),kids=all.filter(u=>!["admin","parent"].includes(u.role));
   const rowOf=list=>list.length?`<div class="people" style="grid-template-columns:repeat(${Math.min(list.length,3)},1fr)">${list.map(card).join("")}</div>`:"";
-  view.innerHTML=`<div class="homelogo"><img src="${IMG_LOGO}" alt="AlGraoui Family"></div><h2>${t("chooseUser")}</h2>${rowOf(par)}${rowOf(kids)}`;
+  view.innerHTML=`<h2>${t("chooseUser")}</h2>${rowOf(par)}${rowOf(kids)}`;
  },
  pass(){
   const u=user(S.form.uid);
