@@ -276,6 +276,11 @@ span.sthumb{cursor:default}.sthumb img{width:100%;height:100%;object-fit:cover}.
 #fbLogin input{width:100%;padding:14px;border:1.5px solid var(--line);border-radius:14px;font:inherit;font-size:16px;text-align:center;background:var(--bg);color:var(--fg)}
 #fbLogin button{width:100%;margin-top:12px;padding:14px;border:0;border-radius:14px;background:var(--accent);color:#fff;font:inherit;font-weight:800;font-size:16px}
 #fbLogin button:disabled{opacity:.6}#fbErr{color:var(--warn);font-size:14px;min-height:20px;margin-top:10px}
+.simrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 2px}
+.simlbl{font-size:.85rem;color:var(--muted);font-weight:700}
+.simchip{border:1.5px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 12px;font:700 .9rem var(--font);cursor:pointer}
+.simchip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.simchip.new{border-style:dashed}
 </style>
 </head>
 <body>
@@ -748,6 +753,24 @@ adminpw(){
 };
 function norm(n){return String(n||"").trim().replace(/\s+/g," ").toLowerCase().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/[\u064B-\u0652\u0640]/g,"")}
 function findItem(n,exceptId,onlyOk){const k=norm(n);return k?S.items.find(x=>x.id!==exceptId&&(!onlyOk||!x.review)&&norm(x.name)===k):null}
+function simKey(n){return norm(n).replace(/(^|\s)ال/g,"$1").replace(/\s+/g,"")}
+function bigrams(a){const r=[];for(let i=0;i<a.length-1;i++)r.push(a.slice(i,i+2));return r}
+function dice(a,b){if(a.length<2||b.length<2)return a===b?1:0;const A=bigrams(a),B=bigrams(b),m=new Map();for(const x of B)m.set(x,(m.get(x)||0)+1);let h=0;for(const x of A){const c=m.get(x);if(c>0){h++;m.set(x,c-1)}}return 2*h/(A.length+B.length)}
+function simScore(q,name){
+  const nq=simKey(q);if(!nq)return 0;let best=0;
+  const cands=[simKey(name),...norm(name).split(" ").map(w=>simKey(w)).filter(Boolean)];
+  for(const c of cands){if(!c)continue;
+    if(c===nq){best=Math.max(best,1);continue}
+    if(Math.min(c.length,nq.length)>=2){if(c.startsWith(nq)||nq.startsWith(c))best=Math.max(best,0.85);else if(c.includes(nq)||nq.includes(c))best=Math.max(best,0.3)}
+    let p=0;while(p<c.length&&p<nq.length&&c[p]===nq[p])p++;
+    if(p>=2&&p>=Math.min(c.length,nq.length)-1)best=Math.max(best,0.75);
+    if(nq.length>=5&&c.length>=4)best=Math.max(best,dice(c,nq))}
+  return best}
+function similarItems(q,{max=5,min=0.45,exceptId,pool}={}){
+  const seen=new Set(),out=[];
+  for(const x of (pool||S.items)){if(!x.name||x.id===exceptId)continue;const k=norm(x.name);if(seen.has(k))continue;seen.add(k);
+    const sc=simScore(q,x.name);if(sc>=min)out.push({it:x,sc})}
+  return out.sort((a,b)=>b.sc-a.sc||String(a.it.name).localeCompare(String(b.it.name),LOCALE[S.lang])).slice(0,max).map(x=>x.it)}
 const okItems=()=>S.items.filter(x=>!x.review);
 const itemOf=o=>(o.itemId&&S.items.find(x=>x.id===o.itemId))||findItem(o.item,null,true)||null;
 const photoOf=o=>o.photo||itemOf(o)?.photo||"";
@@ -801,6 +824,8 @@ function showSugg(){
   const seen=new Set(),nq=norm(q);if(!nq){box.hidden=true;box.innerHTML="";return}
   const list=okItems().filter(x=>x.name&&!seen.has(norm(x.name))&&seen.add(norm(x.name)))
     .filter(x=>norm(x.name).includes(nq)&&norm(x.name)!==nq).sort((a,b)=>a.name.localeCompare(b.name,LOCALE[S.lang])).slice(0,30);
+  if(list.length<6&&nq.length>=2){const have=new Set(list.map(x=>norm(x.name)));
+    for(const x of similarItems(q,{max:6,pool:okItems()}))if(norm(x.name)!==nq&&!have.has(norm(x.name))){list.push(x);have.add(norm(x.name))}}
   if(!list.length){box.hidden=true;box.innerHTML="";return}
   box.innerHTML=list.map(x=>`<div class="srow"><button class="spick" data-sugg="${esc(x.name)}">${x.photo?`<img src="${esc(x.photo)}" alt="">`:""}${esc(x.name)}</button>${isParent()?`<button class="x" data-delitem="${esc(x.name)}" aria-label="${t("delete")}" title="${t("delete")}">×</button>`:""}</div>`).join("");
   box.hidden=false;
@@ -891,14 +916,15 @@ function itemGroups(list,thumb,delBtn){
 Object.assign(PTX.ar,{adminPwT:"كلمة سر المدير العام",adminPwSub:"تحمي الإعدادات (المستخدمون، كلمات السر، المظهر، الأصناف، المحلات) والتبديل بين المستخدمين. تُطلب مرة واحدة كل جلسة.",adminPwSet:"كلمة سر جديدة",adminPwNew:"كلمة سر جديدة (تغيير)",adminPwConf:"أعد كتابتها",adminPwRm:"إزالة كلمة السر",adminPwAsk:"أدخل كلمة سر المدير العام",adminPwBad:"كلمة السر غير صحيحة",adminPwMin:"٤ أحرف على الأقل",adminPwMis:"كلمتا السر غير متطابقتين",unlock:"فتح"});
 Object.assign(PTX.en,{adminPwT:"Admin password",adminPwSub:"Protects settings (users, passwords, appearance, items, shops) and switching users. Asked once per session.",adminPwSet:"New password",adminPwNew:"New password (change)",adminPwConf:"Repeat it",adminPwRm:"Remove password",adminPwAsk:"Enter the admin password",adminPwBad:"Wrong password",adminPwMin:"At least 4 characters",adminPwMis:"Passwords do not match",unlock:"Unlock"});
 Object.assign(PTX.nl,{adminPwT:"Beheerderswachtwoord",adminPwSub:"Beschermt instellingen (gebruikers, wachtwoorden, uiterlijk, items, winkels) en wisselen van gebruiker. Eén keer per sessie.",adminPwSet:"Nieuw wachtwoord",adminPwNew:"Nieuw wachtwoord (wijzigen)",adminPwConf:"Herhaal",adminPwRm:"Wachtwoord verwijderen",adminPwAsk:"Voer het beheerderswachtwoord in",adminPwBad:"Onjuist wachtwoord",adminPwMin:"Minstens 4 tekens",adminPwMis:"Wachtwoorden komen niet overeen",unlock:"Ontgrendelen"});
-Object.assign(PTX.ar,{impBtn:"📷 رفع قائمة (صورة أو نص)",impT:"رفع قائمة طلبات",impSub:"صوّر قائمة الواتساب أو الصقها، وسأحوّلها إلى مواد طلب",impPick:"اختر صورة أو أكثر",impText:"أو الصق نص القائمة هنا",impGo:"قراءة القائمة",impBusy:"جارٍ قراءة القائمة…",impFiles:"صور مختارة",impTo:"الطلب لـ",impSend:"إرسال الطلبات",impOk:"موجود",impNew:"جديد",impNone:"لم أجد أي مادة في القائمة",impNoPlace:"بدون مكان",needInput:"اختر صورة أو الصق نصاً",errGrant:"لم يتم السماح باستخدام Claude لقراءة القائمة",errImg:"قراءة الصور غير متاحة هنا",errRate:"طلبات كثيرة، حاول لاحقاً",errGen:"تعذّرت قراءة القائمة، حاول مرة أخرى",impDone:"تم إرسال الطلبات",impBack:"رجوع",impNewNote:"المواد «الجديدة» تُضاف لقائمة المراجعة عند بابا",impNA:"قراءة القوائم غير متاحة في هذا العرض"});
-Object.assign(PTX.en,{impBtn:"📷 Upload a list (photo or text)",impT:"Upload a request list",impSub:"Photograph a WhatsApp list or paste it and I will turn it into requests",impPick:"Choose one or more photos",impText:"or paste the list text here",impGo:"Read the list",impBusy:"Reading the list…",impFiles:"photos selected",impTo:"Request for",impSend:"Send requests",impOk:"known",impNew:"new",impNone:"No items found in the list",impNoPlace:"no place",needInput:"Choose a photo or paste text",errGrant:"Claude was not allowed to read the list",errImg:"Reading photos is not available here",errRate:"Too many requests, try later",errGen:"Could not read the list, try again",impDone:"Requests sent",impBack:"Back",impNewNote:"“New” items go to baba's review list",impNA:"List reading is not available in this view"});
-Object.assign(PTX.nl,{impBtn:"📷 Lijst uploaden (foto of tekst)",impT:"Lijst uploaden",impSub:"Maak een foto van een WhatsApp-lijst of plak hem; ik maak er verzoeken van",impPick:"Kies een of meer foto's",impText:"of plak hier de tekst",impGo:"Lijst lezen",impBusy:"Lijst wordt gelezen…",impFiles:"foto's gekozen",impTo:"Verzoek voor",impSend:"Verzoeken versturen",impOk:"bekend",impNew:"nieuw",impNone:"Geen items gevonden",impNoPlace:"geen plaats",needInput:"Kies een foto of plak tekst",errGrant:"Claude mocht de lijst niet lezen",errImg:"Foto's lezen is hier niet beschikbaar",errRate:"Te veel verzoeken, probeer later",errGen:"Lijst lezen mislukt, probeer opnieuw",impDone:"Verzoeken verstuurd",impBack:"Terug",impNewNote:"“Nieuwe” items komen op de controlelijst van papa",impNA:"Lijst lezen is hier niet beschikbaar"});
+Object.assign(PTX.ar,{didMean:"هل تقصد:",simNew:"جديد",impBtn:"📷 رفع قائمة (صورة أو نص)",impT:"رفع قائمة طلبات",impSub:"صوّر قائمة الواتساب أو الصقها، وسأحوّلها إلى مواد طلب",impPick:"اختر صورة أو أكثر",impText:"أو الصق نص القائمة هنا",impGo:"قراءة القائمة",impBusy:"جارٍ قراءة القائمة…",impFiles:"صور مختارة",impTo:"الطلب لـ",impSend:"إرسال الطلبات",impOk:"موجود",impNew:"جديد",impNone:"لم أجد أي مادة في القائمة",impNoPlace:"بدون مكان",needInput:"اختر صورة أو الصق نصاً",errGrant:"لم يتم السماح باستخدام Claude لقراءة القائمة",errImg:"قراءة الصور غير متاحة هنا",errRate:"طلبات كثيرة، حاول لاحقاً",errGen:"تعذّرت قراءة القائمة، حاول مرة أخرى",impDone:"تم إرسال الطلبات",impBack:"رجوع",impNewNote:"المواد «الجديدة» تُضاف لقائمة المراجعة عند بابا",impNA:"قراءة القوائم غير متاحة في هذا العرض"});
+Object.assign(PTX.en,{didMean:"Did you mean:",simNew:"New",impBtn:"📷 Upload a list (photo or text)",impT:"Upload a request list",impSub:"Photograph a WhatsApp list or paste it and I will turn it into requests",impPick:"Choose one or more photos",impText:"or paste the list text here",impGo:"Read the list",impBusy:"Reading the list…",impFiles:"photos selected",impTo:"Request for",impSend:"Send requests",impOk:"known",impNew:"new",impNone:"No items found in the list",impNoPlace:"no place",needInput:"Choose a photo or paste text",errGrant:"Claude was not allowed to read the list",errImg:"Reading photos is not available here",errRate:"Too many requests, try later",errGen:"Could not read the list, try again",impDone:"Requests sent",impBack:"Back",impNewNote:"“New” items go to baba's review list",impNA:"List reading is not available in this view"});
+Object.assign(PTX.nl,{didMean:"Bedoel je:",simNew:"Nieuw",impBtn:"📷 Lijst uploaden (foto of tekst)",impT:"Lijst uploaden",impSub:"Maak een foto van een WhatsApp-lijst of plak hem; ik maak er verzoeken van",impPick:"Kies een of meer foto's",impText:"of plak hier de tekst",impGo:"Lijst lezen",impBusy:"Lijst wordt gelezen…",impFiles:"foto's gekozen",impTo:"Verzoek voor",impSend:"Verzoeken versturen",impOk:"bekend",impNew:"nieuw",impNone:"Geen items gevonden",impNoPlace:"geen plaats",needInput:"Kies een foto of plak tekst",errGrant:"Claude mocht de lijst niet lezen",errImg:"Foto's lezen is hier niet beschikbaar",errRate:"Te veel verzoeken, probeer later",errGen:"Lijst lezen mislukt, probeer opnieuw",impDone:"Verzoeken verstuurd",impBack:"Terug",impNewNote:"“Nieuwe” items komen op de controlelijst van papa",impNA:"Lijst lezen is hier niet beschikbaar"});
 let _aiCtx=null;
 async function getAIModels(){if(!_aiCtx){
   const V="11.10.0";const [A,B,C]=await Promise.all([import("https://www.gstatic.com/firebasejs/"+V+"/firebase-app.js"),import("https://www.gstatic.com/firebasejs/"+V+"/firebase-ai.js"),import("https://www.gstatic.com/firebasejs/"+V+"/firebase-app-check.js")]);
   const app=A.initializeApp(FB_CONFIG,"ai-app");
-  if(RECAPTCHA_SITE_KEY)C.initializeAppCheck(app,{provider:new C.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY),isTokenAutoRefreshEnabled:true});_aiCtx={B,ai:B.getAI(app,{backend:new B.GoogleAIBackend()})}}
+  let ac=null;if(RECAPTCHA_SITE_KEY)ac=C.initializeAppCheck(app,{provider:new C.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY),isTokenAutoRefreshEnabled:true});
+  if(ac){try{await Promise.race([C.getToken(ac,false),new Promise((_,j)=>setTimeout(()=>j(new Error("timeout 25s")),25000))])}catch(e){throw new Error("AppCheck: "+(e&&e.message||e))}}_aiCtx={B,ai:B.getAI(app,{backend:new B.GoogleAIBackend()})}}
   const names=[(S.config&&S.config.aiModel)||"gemini-3.8-flash","gemini-3.5-flash-lite","gemini-2.5-flash-lite"].filter((x,i,a)=>a.indexOf(x)===i);
   return names.map(n=>({n,m:_aiCtx.B.getGenerativeModel(_aiCtx.ai,{model:n,generationConfig:{responseMimeType:"application/json",temperature:0.1}})}))}
 function fileToB64(f,max=1600){return new Promise((res,rej)=>{const url=URL.createObjectURL(f),im=new Image();
@@ -914,7 +940,7 @@ async function getSample(){
       try{const ms=await getAIModels();const parts=[prompt];
         for(const f of (opts&&opts.images)||[])parts.push({inlineData:{mimeType:"image/jpeg",data:await fileToB64(f)}});
         for(const {n,m} of ms){try{
-                const r=await m.generateContent(parts);let tx=r.response.text().trim().replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();
+                const r=await Promise.race([m.generateContent(parts),new Promise((_,j)=>setTimeout(()=>j(new Error('timeout 60s ('+n+')')),60000))]);let tx=r.response.text().trim().replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();
         return JSON.parse(tx)}catch(e){lastErr=e;const mm=String(e&&e.message||e);if(/not found|404|no longer available|not supported/i.test(mm))continue;throw e}}
         throw lastErr||new Error("no model")}
       catch(e){const msg=String(e&&e.message||e);console.warn("AI",e);
@@ -927,7 +953,7 @@ function suggestPlace(it){
   const cnt={};for(const o of os)cnt[o.place]=(cnt[o.place]||0)+1;
   const mx=Math.max(...Object.values(cnt)),tops=Object.keys(cnt).filter(k=>cnt[k]===mx);
   return os.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).find(o=>tops.includes(o.place)).place}
-function impRow(name,qty,unit){const it=findItem(name);return {inc:true,name,qty:qv(qty),unit:unit==="kg"?"kg":"pc",itemId:it?it.id:null,place:it?suggestPlace(it):""}}
+function impRow(name,qty,unit){const it=findItem(name);return {inc:true,name,qty:qv(qty),unit:unit==="kg"?"kg":"pc",itemId:it?it.id:null,place:it?suggestPlace(it):"",exact:!!it,sim:it?[]:similarItems(name).map(x=>x.id)}}
 function openImp(){S.imp={step:"in",files:[],text:"",rows:[],to:S.form.to||"",err:""};renderImp();$("#impBox").hidden=false}
 function renderImp(){const I=S.imp,box=$("#impCard");if(!box||!I)return;
   const head=`<h3>📷 ${PT("impT")}</h3>`;
@@ -945,6 +971,7 @@ function renderImp(){const I=S.imp,box=$("#impCard");if(!box||!I)return;
    ${I.rows.length?I.rows.map((r,i)=>`<div class="fxrow ${r.inc?"":"ok"}"><div class="fxtop"><input type="checkbox" data-impf="${i}:inc" ${r.inc?"checked":""} style="width:22px;height:22px">
      <input type="text" data-impf="${i}:name" value="${esc(r.name)}" style="flex:1;min-width:0;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 1rem var(--font)">
      <span class="chip">${r.itemId?"✓ "+PT("impOk"):"🆕 "+PT("impNew")}</span></div>
+     ${(!r.exact&&r.sim&&r.sim.length)?`<div class="simrow"><span class="simlbl">${PT("didMean")}</span>${r.sim.map(id=>{const x=S.items.find(z=>z.id===id);return x?`<button class="simchip ${r.itemId===id?"on":""}" data-impsim="${i}:${esc(id)}">${esc(x.name)}</button>`:""}).join("")}<button class="simchip new ${r.itemId?"":"on"}" data-impsim="${i}:">➕ ${PT("simNew")}</button></div>`:""}
      <div class="fxsel"><input type="number" step="any" min="0" data-impf="${i}:qty" value="${esc(r.qty)}" style="width:72px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">
       <select data-impf="${i}:unit" style="flex:0 0 auto;width:auto"><option value="pc" ${r.unit==="pc"?"selected":""}>${t("u_pc")}</option><option value="kg" ${r.unit==="kg"?"selected":""}>${t("u_kg")}</option></select>
       ${plLogo(r.place)?plImg(r.place):""}<select data-impf="${i}:place"><option value="">— ${PT("impNoPlace")} —</option>${pls.map(p=>`<option ${p===r.place?"selected":""}>${esc(p)}</option>`).join("")}</select></div></div>`).join(""):`<div class="card empty"><b>${PT("impNone")}</b></div>`}
@@ -1129,6 +1156,8 @@ document.addEventListener("click",async e=>{
   if(d.pcolor){if(!isParent())return;await patch("apptPlaces",d.pcolor,{color:d.c});toast(t("saved"));render();return}
   if(d.delaplace){if(arm("ap:"+d.delaplace)){await del("apptPlaces",d.delaplace);toast(t("deleted"));render()}return}
   if(d.mode){S.viewMode=d.mode;lsSet("fs_view",d.mode);render();return}
+  if(d.impsim!==undefined){const I=S.imp;if(!I)return;const k=d.impsim.indexOf(":"),i=+d.impsim.slice(0,k),id=d.impsim.slice(k+1),r=I.rows[i];
+    if(r){if(id){const it=S.items.find(x=>x.id===id);if(it){r.itemId=it.id;r.name=it.name;r.place=suggestPlace(it)||r.place}}else{r.itemId=null}renderImp()}return}
   if(d.sugg){S.form.item=d.sugg;$("#item").value=d.sugg;$("#sugg").hidden=true;afterPick();return}
   if(d.delitem){if(!isParent())return;const k=norm(d.delitem);const ids=S.items.filter(x=>norm(x.name)===k).map(x=>x.id);S.items=S.items.filter(x=>norm(x.name)!==k);showSugg();$("#item").focus();
     for(const id of ids)await del("items",id);toast(t("deleted"));return}
@@ -1226,7 +1255,7 @@ document.addEventListener("change",e=>{const el=e.target,ds=el.dataset||{},I=S.i
   if(ds.impto){I.to=el.value;return}
   if(ds.impf){const [i,k]=ds.impf.split(":"),r=I.rows[+i];if(!r)return;
     if(k==="inc")r.inc=el.checked;else if(k==="qty")r.qty=el.value;else if(k==="unit")r.unit=el.value;else if(k==="place")r.place=el.value;
-    else if(k==="name"){const nm_=el.value.trim();const it=findItem(nm_);r.name=nm_;r.itemId=it?it.id:null;if(it)r.place=suggestPlace(it)}
+    else if(k==="name"){const nm_=el.value.trim();const it=findItem(nm_);r.name=nm_;r.itemId=it?it.id:null;r.exact=!!it;r.sim=it?[]:similarItems(nm_).map(x=>x.id);if(it)r.place=suggestPlace(it)}
     renderImp()}});
 $("#pwYes").addEventListener("click",tryUnlock);$("#pwNo").addEventListener("click",()=>{$("#pwBox").hidden=true;pwCb=null});$("#pwIn").addEventListener("keydown",e=>{if(e.key==="Enter")tryUnlock()});
 $("#fixBox").addEventListener("click",e=>{if(e.target.id==="fixBox")e.target.hidden=true});
