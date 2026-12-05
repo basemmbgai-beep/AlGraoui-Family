@@ -388,6 +388,7 @@ function refresh(){if(S.loaded)tryAutoLogin();if($("#fixBox")&&!$("#fixBox").hid
   if(id){const el=document.getElementById(id);if(el&&el.focus){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}}}
 const FB_CONFIG={apiKey:"AIzaSyAyIdJouEfTdxxsI67sRyET8VsOZCpOAXY",authDomain:"algraoui-family.firebaseapp.com",projectId:"algraoui-family",storageBucket:"algraoui-family.firebasestorage.app",messagingSenderId:"208418186800",appId:"1:208418186800:web:aa47ed41ab461c9dfbaff5"};
 const FAMILY_EMAIL="family@algraoui.com";
+const RECAPTCHA_SITE_KEY="6Ldcvz8uAAAAAKLNFJS9U1w77uI1aFwoneFUEL_F";
 function fbLoginShow(msg){const o=$("#fbLogin");o.hidden=false;$("#fbErr").textContent=msg||"";$("#fbPass").value="";setTimeout(()=>{try{$("#fbPass").focus()}catch(e){}},50)}
 async function fbDoLogin(){const p=$("#fbPass").value;if(!p)return;$("#fbBtn").disabled=true;$("#fbErr").textContent="";
   try{await firebase.auth().signInWithEmailAndPassword(FAMILY_EMAIL,p)}
@@ -895,8 +896,9 @@ Object.assign(PTX.en,{impBtn:"📷 Upload a list (photo or text)",impT:"Upload a
 Object.assign(PTX.nl,{impBtn:"📷 Lijst uploaden (foto of tekst)",impT:"Lijst uploaden",impSub:"Maak een foto van een WhatsApp-lijst of plak hem; ik maak er verzoeken van",impPick:"Kies een of meer foto's",impText:"of plak hier de tekst",impGo:"Lijst lezen",impBusy:"Lijst wordt gelezen…",impFiles:"foto's gekozen",impTo:"Verzoek voor",impSend:"Verzoeken versturen",impOk:"bekend",impNew:"nieuw",impNone:"Geen items gevonden",impNoPlace:"geen plaats",needInput:"Kies een foto of plak tekst",errGrant:"Claude mocht de lijst niet lezen",errImg:"Foto's lezen is hier niet beschikbaar",errRate:"Te veel verzoeken, probeer later",errGen:"Lijst lezen mislukt, probeer opnieuw",impDone:"Verzoeken verstuurd",impBack:"Terug",impNewNote:"“Nieuwe” items komen op de controlelijst van papa",impNA:"Lijst lezen is hier niet beschikbaar"});
 let _aiCtx=null;
 async function getAIModels(){if(!_aiCtx){
-  const V="11.10.0";const [A,B]=await Promise.all([import("https://www.gstatic.com/firebasejs/"+V+"/firebase-app.js"),import("https://www.gstatic.com/firebasejs/"+V+"/firebase-ai.js")]);
-  const app=A.initializeApp(FB_CONFIG,"ai-app");_aiCtx={B,ai:B.getAI(app,{backend:new B.GoogleAIBackend()})}}
+  const V="11.10.0";const [A,B,C]=await Promise.all([import("https://www.gstatic.com/firebasejs/"+V+"/firebase-app.js"),import("https://www.gstatic.com/firebasejs/"+V+"/firebase-ai.js"),import("https://www.gstatic.com/firebasejs/"+V+"/firebase-app-check.js")]);
+  const app=A.initializeApp(FB_CONFIG,"ai-app");
+  if(RECAPTCHA_SITE_KEY)C.initializeAppCheck(app,{provider:new C.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY),isTokenAutoRefreshEnabled:true});_aiCtx={B,ai:B.getAI(app,{backend:new B.GoogleAIBackend()})}}
   const names=[(S.config&&S.config.aiModel)||"gemini-3.8-flash","gemini-3.5-flash-lite","gemini-2.5-flash-lite"].filter((x,i,a)=>a.indexOf(x)===i);
   return names.map(n=>({n,m:_aiCtx.B.getGenerativeModel(_aiCtx.ai,{model:n,generationConfig:{responseMimeType:"application/json",temperature:0.1}})}))}
 function fileToB64(f,max=1600){return new Promise((res,rej)=>{const url=URL.createObjectURL(f),im=new Image();
