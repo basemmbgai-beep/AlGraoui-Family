@@ -387,7 +387,7 @@ async function patch(col,id,data){if(S.db)return S.db.doc(col+"/"+id).update(dat
 async function del(col,id){if(S.db)return S.db.doc(col+"/"+id).delete();S[col]=S[col].filter(x=>x.id!==id);local.save()}
 async function saveConfig(cfg){cfg={...cfg,reminders:cfg.reminders??S.config.reminders,cats:cfg.cats??S.config.cats,catImgs:cfg.catImgs??S.config.catImgs,adminPass:cfg.adminPass??S.config.adminPass};if(cfg.reminders===undefined)delete cfg.reminders;if(cfg.cats===undefined)delete cfg.cats;if(cfg.catImgs===undefined)delete cfg.catImgs;if(cfg.adminPass===undefined)delete cfg.adminPass;S.config=cfg;applyLook();if(S.db)return S.db.doc("config/app").set(cfg);local.save()}
 const strip=o=>{const{id,...r}=o;return r};
-const FORM_SCREENS=new Set(["adminpw","request","special","editUser","appearance","passwords","pass","apptEdit","editItem"]);
+const FORM_SCREENS=new Set(["adminpw","request","special","settings","editUser","appearance","passwords","pass","apptEdit","editItem"]);
 S.acct=null;S.autoTried=false;
 (async()=>{await Promise.resolve();try{const u=window.claude&&await window.claude.use("user");if(u&&u.id){S.acct=await u.id();tryAutoLogin()}}catch(e){}})();
 function tryAutoLogin(){
@@ -478,6 +478,7 @@ window.addEventListener("hashchange",()=>{
 });
 function render(){
   const app=$("#app");app.dir=S.lang==="ar"?"rtl":"ltr";app.lang=S.lang;document.documentElement.lang=S.lang;
+  if(S.me&&S.langFor!==S.me){S.langFor=S.me;const l=meU()?.lang;if(l&&T[l]&&l!==S.lang){S.lang=l;lsSet("fs_lang",l)}}if(!S.me)S.langFor=null;
   applyLook();renderHero();
   {const ve=$("#ver");if(ve)ve.textContent=({ar:"الإصدار ",en:"Version ",nl:"Versie "}[S.lang]||"Version ")+APP_VERSION}
   if(S.screen!=="home"&&S.screen!=="pass"&&!meU())S.screen="home";
@@ -506,6 +507,7 @@ const SCREENS={
    <div class="pinbox" id="pinbox" role="status" aria-label="${t("enterPass")}"></div></div>
    <div class="keypad" dir="ltr">${["1","2","3","4","5","6","7","8","9"].map(n=>`<button class="key" data-pin="${n}">${n}</button>`).join("")}
     <button class="key fn" data-act="pinDel" aria-label="delete">⌫</button><button class="key" data-pin="0">0</button><button class="key ok" data-act="login" aria-label="${t("enter")}">✓</button></div>
+   ${bioOn(u.id)?`<button class="btn grad" style="width:100%;margin-bottom:8px" data-act="bioLogin">🔒 ${t("bioBtn")}</button>`:""}
    <button class="btn soft" style="width:100%" data-go="home">${t("cancel")}</button></div>`;
   S.form.pin="";drawPin();
  },
@@ -733,6 +735,11 @@ adminpw(){
   const a=(go,ic,title,sub)=>`<button class="action" data-go="${go}"><span class="ic">${ic}</span><span class="tx"><b>${title}</b><small>${sub}</small></span></button>`;
   view.innerHTML=`<h2>${t("settings")}</h2>
   <div class="card"><span class="lbl">${t("language")}</span><div class="row">${["ar","en","nl"].map(l=>`<button class="btn small ${S.lang===l?"":"soft"}" data-lang="${l}">${{ar:"العربية",en:"English",nl:"Nederlands"}[l]}</button>`).join("")}</div></div>
+  <div class="card" id="secCard"><span class="lbl">🔐 ${t("secT")}</span>
+   ${meU().pass?`<div class="field"><label for="curPin">${t("curPin")}</label><input type="password" id="curPin" inputmode="numeric" autocomplete="current-password"></div>`:""}
+   <div class="field"><label for="newPin">${t("newPin")}</label><input type="password" id="newPin" inputmode="numeric" autocomplete="new-password"></div>
+   <button class="btn small" data-act="pinChange">${t("changePin")}</button>
+   <div class="field" style="margin-top:14px"><span class="lbl">${t("bioT")}</span><div id="bioBox" class="row"></div></div></div>
   <div class="actions">
    <button class="action" data-edit="${esc(S.me)}"><span class="ic">${I.user}</span><span class="tx"><b>${t("myProfile")}</b><small>${t("photo")} · ${t("firstName")} · ${t("phone")}</small></span></button>
    ${isParent()?a("notify",I.cal,t("notifyT"),t("notifySub")):""}
@@ -741,6 +748,7 @@ adminpw(){
    ${isAdmin()?a("adminpw",I.key,"🔐 "+PT("adminPwT"),S.config.adminPass?"✓":"—"):""}
    ${isAdmin()?a("users",I.users,t("users"),t("usersSub"))+a("passwords",I.key,t("passwords"),t("passwordsSub"))+a("appearance",I.palette,t("appearance"),t("appearanceSub")):""}
   </div>${homeBtn}`;
+  drawBio();
  },
  users(){
   view.innerHTML=`<div class="topline"><h2>${t("users")}</h2>${backTo("settings")}</div>
@@ -931,6 +939,17 @@ const plImg=n=>`<img class="plg" src="${esc(plLogo(n))}" alt="${esc(n)}" title="
 const plChip=n=>plLogo(n)?plImg(n):esc(n);
 const plTag=n=>plLogo(n)?plImg(n):`📍 ${esc(n||PT("anyPlace"))}`;
 const SO=()=>S.orders.filter(o=>o.kind!=="special"),SP=()=>S.orders.filter(o=>o.kind==="special");
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),unb64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+const bioKey=id=>"fs_bio_"+id,bioOn=id=>!!lsGet(bioKey(id));
+async function bioSupported(){try{return !!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){return false}}
+async function bioEnable(id){const u=user(id);const c=await navigator.credentials.create({publicKey:{rp:{name:"AlGraoui Family"},user:{id:new TextEncoder().encode(id),name:id,displayName:dn(u)},challenge:crypto.getRandomValues(new Uint8Array(32)),pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},timeout:60000}});lsSet(bioKey(id),b64(c.rawId))}
+async function bioCheck(id){const raw=lsGet(bioKey(id));if(!raw)return false;try{const r=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:"public-key",id:unb64(raw),transports:["internal"]}],userVerification:"required",timeout:60000}});return !!r}catch(e){return false}}
+async function bioLogin(id){if(await bioCheck(id)){S.me=id;rememberMe(id);go("dash");return true}return false}
+Object.assign(T.ar,{secT:"الأمان وتسجيل الدخول",curPin:"الرقم السري الحالي",newPin:"رقم سري جديد (4 خانات فأكثر)",changePin:"حفظ الرقم السري",pinSaved:"تم حفظ الرقم السري",pinWrong:"الرقم السري الحالي غير صحيح",pinShort:"الرقم السري قصير",bioT:"الدخول بالبصمة على هذا الجهاز",bioEnable:"تفعيل البصمة",bioDisable:"إيقاف البصمة",bioOn_:"البصمة مفعّلة على هذا الجهاز",bioNo:"البصمة غير مدعومة على هذا الجهاز أو المتصفح",bioFail:"تعذّر تفعيل البصمة",bioBtn:"الدخول بالبصمة"});
+Object.assign(T.en,{secT:"Security and sign-in",curPin:"Current PIN",newPin:"New PIN (4+ characters)",changePin:"Save PIN",pinSaved:"PIN saved",pinWrong:"Current PIN is wrong",pinShort:"PIN is too short",bioT:"Fingerprint sign-in on this device",bioEnable:"Turn on fingerprint",bioDisable:"Turn off fingerprint",bioOn_:"Fingerprint is on for this device",bioNo:"Fingerprint isn't supported on this device or browser",bioFail:"Couldn't turn on fingerprint",bioBtn:"Sign in with fingerprint"});
+Object.assign(T.nl,{secT:"Beveiliging en inloggen",curPin:"Huidige pincode",newPin:"Nieuwe pincode (min. 4 tekens)",changePin:"Pincode opslaan",pinSaved:"Pincode opgeslagen",pinWrong:"Huidige pincode is onjuist",pinShort:"Pincode is te kort",bioT:"Inloggen met vingerafdruk op dit apparaat",bioEnable:"Vingerafdruk aanzetten",bioDisable:"Vingerafdruk uitzetten",bioOn_:"Vingerafdruk staat aan op dit apparaat",bioNo:"Vingerafdruk wordt op dit apparaat of in deze browser niet ondersteund",bioFail:"Vingerafdruk aanzetten mislukt",bioBtn:"Inloggen met vingerafdruk"});
+async function drawBio(){const box=$("#bioBox");if(!box||!S.me)return;const ok=await bioSupported();if(!$("#bioBox"))return;
+  box.innerHTML=!ok?`<span class="sub">${t("bioNo")}</span>`:bioOn(S.me)?`<span class="sub">✓ ${t("bioOn_")}</span><button class="btn danger small" data-act="bioOff">${t("bioDisable")}</button>`:`<button class="btn small" data-act="bioOn">${t("bioEnable")}</button>`}
 function spRow(x,o){
   const arrow=S.lang==="ar"?"←":"→";
   return `<div class="urow" style="align-items:flex-start">${o.check?`<button class="btn soft small" data-spdone="${esc(x.id)}" aria-label="${t("markedDone")}">✓</button>`:av(user(x.to),"md")}
@@ -1209,9 +1228,9 @@ document.addEventListener("click",async e=>{
   if(d.delitem){if(!isParent())return;const k=norm(d.delitem);const ids=S.items.filter(x=>norm(x.name)===k).map(x=>x.id);S.items=S.items.filter(x=>norm(x.name)!==k);showSugg();$("#item").focus();
     for(const id of ids)await del("items",id);toast(t("deleted"));return}
   try{
-  if(d.lang){S.lang=d.lang;lsSet("fs_lang",d.lang);render();return}
+  if(d.lang){S.lang=d.lang;lsSet("fs_lang",d.lang);if(S.me&&S.screen==="settings")patch("users",S.me,{lang:d.lang}).catch(()=>{});render();return}
   if(d.go){go(d.go,(d.go==="request"||d.go==="items")?{}:S.form);return}
-  if(d.pickme){const u=user(d.pickme);if(S.sw){S.me=u.id;go("dash");return}if(u.pass)go("pass",{uid:u.id});else{S.me=u.id;rememberMe(u.id);go("dash")}return}
+  if(d.pickme){const u=user(d.pickme);if(S.sw){S.me=u.id;go("dash");return}if(u.pass){if(bioOn(u.id)){go("pass",{uid:u.id});bioLogin(u.id);return}go("pass",{uid:u.id})}else{S.me=u.id;rememberMe(u.id);go("dash")}return}
   if(d.pin){if((S.form.pin||"").length<12){S.form.pin=(S.form.pin||"")+d.pin;drawPin();
     const u=user(S.form.uid),pin=S.form.pin;if(u&&u.pass&&await hash(u.id,pin)===u.pass&&S.screen==="pass"&&S.form.pin===pin){S.me=u.id;rememberMe(u.id);go("dash")}}return}
   if(d.act==="pinDel"){S.form.pin=(S.form.pin||"").slice(0,-1);drawPin();return}
@@ -1225,6 +1244,12 @@ document.addEventListener("click",async e=>{
   if(d.act==="showAddPlace"){S.form.addingPlace=true;$("#addPlaceBox").hidden=false;$("#newPlace").focus();return}
   if(d.act==="savePlace"){const n=$("#newPlace").value.trim();if(!n)return;if(!S.places.some(p=>p.name===n))await put("places",uid(),{name:n});
     S.form.place=n;S.form.addingPlace=false;render();toast(t("saved"));return}
+  if(d.act==="bioLogin"){await bioLogin(S.form.uid);return}
+  if(d.act==="bioOn"){try{await bioEnable(S.me);toast(t("saved"))}catch(e){toast(t("bioFail"))}drawBio();return}
+  if(d.act==="bioOff"){try{localStorage.removeItem(bioKey(S.me))}catch(e){}toast(t("saved"));drawBio();return}
+  if(d.act==="pinChange"){const u=meU(),np=($("#newPin").value||"").trim();if(np.length<4)return toast(t("pinShort"));
+    if(u.pass&&await hash(u.id,($("#curPin").value||"").trim())!==u.pass)return toast(t("pinWrong"));
+    await patch("users",u.id,{pass:await hash(u.id,np)});$("#newPin").value="";if($("#curPin"))$("#curPin").value="";toast(t("pinSaved"));render();return}
   if(d.act==="spSend"){const f=S.form;const task=(f.item||"").trim();if(!f.to)return toast(t("needPerson"));if(!task)return toast(t("spNeedTask"));
     await put("orders",uid(),{kind:"special",item:task,note:(f.note||"").trim(),from:S.me,to:f.to,reqDate:f.date||today(),createdAt:Date.now(),done:false});
     toast(t("spSentTo")+" "+nm(f.to));S.form={to:f.to,date:f.date};render();return}
