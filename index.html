@@ -1290,5 +1290,38 @@ const _go=go;go=function(s,form){if(s==="appearance")form={...S.config};return _
 setHashQuiet("#v-home");
 render();
 </script>
+<script>
+(function(){
+var REPO="basemmbgai-beep/AlGraoui-Family",APK="https://github.com/"+REPO+"/releases/latest/download/AlGraoui-Family.apk";
+var TX={ar:{n:"يتوفر تحديث جديد",b:"تحديث",d:"جارٍ التنزيل",r:"اضغط لإعادة التشغيل والتثبيت",i:"تثبيت وإعادة التشغيل",x:"إغلاق",e:"تعذّر التحديث"},
+en:{n:"A new update is available",b:"Update",d:"Downloading",r:"Restart to install",i:"Install and restart",x:"Close",e:"Update failed"},
+nl:{n:"Er is een nieuwe update",b:"Updaten",d:"Downloaden",r:"Herstart om te installeren",i:"Installeren en herstarten",x:"Sluiten",e:"Update mislukt"}};
+var st=null,hidden=false,bar=null;
+function L(){var l=(typeof S!=="undefined"&&S.lang)||"ar";return TX[l]||TX.ar}
+function ver(a,b){a=String(a).replace(/^v/,"").split(".");b=String(b).replace(/^v/,"").split(".");for(var i=0;i<3;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x>y?1:-1}return 0}
+function draw(){
+ if(!st||hidden){if(bar){bar.remove();bar=null}return}
+ var t=L();
+ if(!bar){bar=document.createElement("div");bar.style.cssText="position:fixed;top:0;left:0;right:0;z-index:9999;display:flex;gap:10px;align-items:center;justify-content:center;padding:10px 14px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font:600 14px Cairo,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)";document.body.appendChild(bar)}
+ bar.textContent="";
+ var m=document.createElement("span"),b=document.createElement("button"),c=document.createElement("button");
+ b.style.cssText="border:0;border-radius:999px;padding:6px 16px;font:700 13px inherit;background:#fff;color:#1b3a6b;cursor:pointer";
+ c.textContent="×";c.setAttribute("aria-label",t.x);c.style.cssText="border:0;background:transparent;color:#fff;font-size:20px;cursor:pointer;line-height:1";
+ c.onclick=function(){hidden=true;draw()};
+ if(st.state==="progress"){m.textContent=t.d+" "+st.percent+"%"}
+ else if(st.state==="ready"){m.textContent=t.r;b.textContent=t.i;b.onclick=function(){window.graouiDesktop.install()}}
+ else if(st.state==="error"){m.textContent=t.e;b.textContent=t.b;b.onclick=function(){window.graouiDesktop.download()}}
+ else{m.textContent=t.n+(st.version?" ("+st.version+")":"");b.textContent=t.b;b.onclick=function(){if(st.apk){window.location.href=APK}else{window.graouiDesktop.download()}}}
+ bar.appendChild(m);bar.appendChild(b);bar.appendChild(c);
+}
+window.__updRedraw=draw;
+if(window.graouiDesktop){window.graouiDesktop.onUpdate(function(d){st=d;if(d.state!=="available")hidden=false;draw()})}
+else{
+ var m=/AlGraouiApp\/([\d.]+)/.exec(navigator.userAgent||"");
+ if(m){var cur=m[1],chk=function(){fetch("https://api.github.com/repos/"+REPO+"/releases/latest").then(function(r){return r.json()}).then(function(j){if(j&&j.tag_name&&ver(j.tag_name,cur)>0){st={state:"available",version:j.tag_name.replace(/^v/,""),apk:true};draw()}}).catch(function(){})};chk();setInterval(chk,3600000)}
+}
+document.addEventListener("click",function(e){if(e.target&&e.target.closest&&e.target.closest("[data-lang]"))setTimeout(draw,50)});
+})();
+</script>
 </body>
 </html>
