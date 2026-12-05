@@ -1,0 +1,30 @@
+{
+  "name": "algraoui-family",
+  "version": "1.0.1",
+  "description": "Family Tasks - desktop app",
+  "author": "AlGraoui",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.algraoui.familytasks",
+    "productName": "AlGraoui Family",
+    "files": ["main.js", "package.json"],
+    "artifactName": "AlGraoui-Family-Setup-${version}.${ext}",
+    "win": { "target": "nsis" },
+    "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true },
+    "publish": [
+      { "provider": "github", "owner": "basemmbgai-beep", "repo": "AlGraoui-Family" }
+    ]
+  }
+}
