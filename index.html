@@ -1423,5 +1423,116 @@ else{
 document.addEventListener("click",function(e){if(e.target&&e.target.closest&&e.target.closest("[data-lang]"))setTimeout(draw,50)});
 })();
 </script>
+<script>
+/* Phone/desktop notifications: new-task alerts like an incoming SMS + appointment reminders (1/2/... days before) with selectable sound */
+(function(){
+var NX={
+ ar:{ntT:"إشعارات الموبايل",ntOn:"تشغيل الإشعارات (متل رسالة واردة)",ntSnd:"صوت التنبيه",ntTest:"جرّب إشعار",ntTestT:"تجربة إشعار",ntTestB:"هيك رح يوصلك إشعار المهمة الجديدة",
+  s_system:"صوت رسائل الموبايل",s_chime:"جرس ناعم",s_bell:"ناقوس",s_beep:"بيب",s_soft:"نغمة هادية",s_alarm:"منبّه",
+  ntDenied:"الإشعارات ممنوعة لهالتطبيق. افتح إعدادات الموبايل ← التطبيقات ← AlGraoui Family ← الإشعارات وشغّلها.",
+  ntOld:"لتوصل الإشعارات والموبايل مسكّر، حدّث التطبيق لآخر نسخة.",
+  ntHintApp:"لتختار أي نغمة من نغمات موبايلك: اضغط مطوّلاً على أي إشعار من البرنامج ← الإعدادات ← الصوت.",
+  ntHintWeb:"الإشعارات بتطلع طالما البرنامج مفتوح أو مصغّر.",
+  remNote:"بيوصل إشعار بصوت على موبايل بابا وماما بالأيام اللي بتختارها قبل الموعد (فيك تختار أكتر من يوم، مثلاً قبل بيوم وقبل بيومين)، حتى لو التطبيق مسكّر. والتنبيه بيظهر كمان أعلى القائمة الرئيسية."},
+ en:{ntT:"Phone notifications",ntOn:"Turn on notifications (like an incoming message)",ntSnd:"Alert sound",ntTest:"Test notification",ntTestT:"Test notification",ntTestB:"This is how a new task will reach you",
+  s_system:"Phone message sound",s_chime:"Soft chime",s_bell:"Bell",s_beep:"Beep",s_soft:"Calm tone",s_alarm:"Alarm",
+  ntDenied:"Notifications are blocked for this app. Open phone Settings → Apps → AlGraoui Family → Notifications and turn them on.",
+  ntOld:"Update the app to the latest version to get notifications while it is closed.",
+  ntHintApp:"To use any ringtone from your phone: long-press a notification from the app → Settings → Sound.",
+  ntHintWeb:"Notifications show while the program is open or minimised.",
+  remNote:"Dad's and Mum's phones get a notification with sound on the days you pick before the appointment (you can pick several, e.g. 1 and 2 days before), even when the app is closed. It also shows at the top of the main menu."},
+ nl:{ntT:"Telefoonmeldingen",ntOn:"Meldingen aan (zoals een binnenkomend bericht)",ntSnd:"Meldingsgeluid",ntTest:"Test melding",ntTestT:"Testmelding",ntTestB:"Zo komt een nieuwe taak bij je binnen",
+  s_system:"Berichtgeluid telefoon",s_chime:"Zacht belletje",s_bell:"Klok",s_beep:"Piep",s_soft:"Rustige toon",s_alarm:"Wekker",
+  ntDenied:"Meldingen zijn geblokkeerd. Open Instellingen → Apps → AlGraoui Family → Meldingen en zet ze aan.",
+  ntOld:"Werk de app bij om meldingen te krijgen terwijl hij gesloten is.",
+  ntHintApp:"Eigen beltoon van je telefoon kiezen: houd een melding van de app ingedrukt → Instellingen → Geluid.",
+  ntHintWeb:"Meldingen verschijnen zolang het programma open of geminimaliseerd is.",
+  remNote:"Papa en mama krijgen op de gekozen dagen vóór de afspraak een melding met geluid (je kunt er meerdere kiezen, bv. 1 en 2 dagen ervoor), ook als de app gesloten is. Het staat ook bovenaan het hoofdmenu."}};
+for(var l in NX)if(T[l])Object.assign(T[l],NX[l]);
+var SOUNDS=["system","chime","bell","beep","soft","alarm"];
+function ls(k,d){try{var v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}}
+function lss(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+var on=function(){return ls("fs_nt_on","1")==="1"};
+var snd=function(){var s=ls("fs_nt_snd","system");return SOUNDS.indexOf(s)<0?"system":s};
+var C=function(){return window.Capacitor};
+var native=function(){var c=C();return !!(c&&(c.isNativePlatform?c.isNativePlatform():c.platform==="android"))};
+var hasLN=function(){var c=C();if(!c)return false;if(c.isPluginAvailable)try{if(c.isPluginAvailable("LocalNotifications"))return true}catch(e){}
+ return !!((c.PluginHeaders||[]).some(function(h){return h&&h.name==="LocalNotifications"}))};
+function ln(m,o){var c=C();try{var p=c.Plugins&&c.Plugins.LocalNotifications;if(p&&p[m])return Promise.resolve(p[m](o||{}))}catch(e){}
+ try{if(c&&c.nativePromise)return c.nativePromise("LocalNotifications",m,o||{})}catch(e){return Promise.reject(e)}return Promise.reject(new Error("na"))}
+var useLN=function(){return native()&&hasLN()};
+var NS={perm:"",ready:null};
+function nid(s){var h=0;s=String(s);for(var i=0;i<s.length;i++){h=(h*31+s.charCodeAt(i))|0}return Math.abs(h%2000000000)+1}
+function chan(){return "al_"+snd()}
+function setupLN(ask){if(!useLN())return Promise.resolve(false);
+ if(!NS.ready)NS.ready=Promise.all(SOUNDS.map(function(s){return ln("createChannel",{id:"al_"+s,name:"AlGraoui · "+(T.ar["s_"+s]||s),description:"AlGraoui Family",importance:5,visibility:1,vibration:true,lights:true,lightColor:"#2F6FD6",sound:s==="system"?undefined:("al_"+s+".wav")}).catch(function(){})})).then(function(){return true});
+ return NS.ready.then(function(){return ln("checkPermissions")}).then(function(p){NS.perm=(p&&p.display)||"";
+  if(NS.perm!=="granted"&&ask&&on())return ln("requestPermissions").then(function(q){NS.perm=(q&&q.display)||NS.perm;return NS.perm==="granted"});
+  return NS.perm==="granted"}).catch(function(){return false})}
+/* sound playback inside the page */
+var origDing=ding,pend=null,AU={};
+function playSel(s){s=s||snd();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
+ if(s==="system"){origDing();return}
+ try{var a=AU[s]||(AU[s]=new Audio("sounds/"+s+".wav"));a.currentTime=0;var p=a.play();if(p&&p.catch)p.catch(function(){origDing()})}catch(e){origDing()}}
+ding=function(){clearTimeout(pend);pend=setTimeout(function(){pend=null;playSel()},40)};
+function cancelDing(){clearTimeout(pend);pend=null}
+/* show one notification now (native, desktop/browser) — returns true if it makes its own sound */
+function show(id,title,body){
+ if(useLN()){setupLN(false).then(function(ok){if(ok)ln("schedule",{notifications:[{id:id,title:title,body:body,largeBody:body,channelId:chan(),smallIcon:"ic_stat_notify",iconColor:"#2F6FD6",autoCancel:true}]}).catch(function(){})});return true}
+ try{if(window.Notification&&Notification.permission==="granted"){var sys=snd()==="system";var n=new Notification(title,{body:body,icon:"logo-192.png",tag:"al"+id,renotify:true,silent:!sys});n.onclick=function(){try{window.focus();n.close()}catch(e){}};return sys}
+  if(window.Notification&&Notification.permission==="default")Notification.requestPermission()}catch(e){}
+ return false}
+desktopNotify=function(list){if(!on()||!list||!list.length)return;
+ var made=false;list.forEach(function(o){var b=iname(o)+(o.note?" — "+o.note:"")+(o.reqDate||o.time?" · "+(o.reqDate?fmtDate(o.reqDate):"")+(o.time?" 🕒 "+o.time:""):"");
+  if(show(nid("task:"+o.id),"📩 "+t("ackNew")+" · "+nm(o.from),b))made=true});
+ if(made)cancelDing()};
+/* appointment reminders */
+function d2(ds,tm){var a=String(ds).split("-").map(Number),h=String(tm||"").split(":").map(Number);if(!a[0])return null;return new Date(a[0],a[1]-1,a[2],isNaN(h[0])?9:h[0],isNaN(h[1])?0:h[1],0,0)}
+function plan(){var out=[];if(!S.me||!isParent()||!on())return out;var r=remCfg();if(!r.enabled)return out;var now=Date.now();
+ (S.appts||[]).forEach(function(a){if(!a||!a.date)return;var at0=d2(a.date,a.time);if(!at0)return;
+  r.days.forEach(function(n){var at=new Date(at0.getTime());
+   if(n===0){if(a.time)at=new Date(at0.getTime()-2*3600e3);else at.setHours(8,0,0,0)}else at.setDate(at.getDate()-n);
+   if(at.getTime()<=now)return;
+   var ttl="🔔 "+(n===0?t("remToday"):n===1?t("remTomorrow"):n===2?t("remIn2"):t("remInDays").replace("{n}",n));
+   out.push({id:nid("rem:"+a.id+":"+n),at:at,title:ttl,body:(a.place||"")+(a.time?" · 🕒 "+a.time:"")+" · "+fmtDate(a.date)+(a.notes?" — "+a.notes:"")})})});
+ return out}
+var lastSig="",syncT=null;
+function syncRem(){var p=plan();var sig=snd()+"|"+S.lang+"|"+p.map(function(x){return x.id+"@"+x.at.getTime()+x.body}).join(",");if(sig===lastSig)return;lastSig=sig;
+ if(!useLN())return;
+ setupLN(false).then(function(ok){var old=[];try{old=JSON.parse(ls("fs_nt_ids","[]"))||[]}catch(e){}
+  var keep=p.map(function(x){return x.id});var drop=old.filter(function(i){return keep.indexOf(i)<0});
+  var c=drop.length?ln("cancel",{notifications:drop.map(function(i){return {id:i}})}).catch(function(){}):Promise.resolve();
+  return c.then(function(){if(!ok||!p.length){lss("fs_nt_ids",JSON.stringify(ok?[]:old.filter(function(i){return drop.indexOf(i)<0})));return}
+   return ln("schedule",{notifications:p.map(function(x){return {id:x.id,title:x.title,body:x.body,largeBody:x.body,channelId:chan(),smallIcon:"ic_stat_notify",iconColor:"#2F6FD6",schedule:{at:x.at,allowWhileIdle:true}}})}).then(function(){lss("fs_nt_ids",JSON.stringify(keep))})})}).catch(function(){lastSig=""})}
+function webRemTick(){if(useLN())return;var p=[];if(!S.me||!isParent()||!on())return;var r=remCfg();if(!r.enabled)return;var now=Date.now(),fired={};
+ try{fired=JSON.parse(ls("fs_nt_fired","{}"))||{}}catch(e){}
+ (S.appts||[]).forEach(function(a){var at0=a&&a.date&&d2(a.date,a.time);if(!at0)return;r.days.forEach(function(n){var at=new Date(at0.getTime());if(n===0){if(a.time)at=new Date(at0.getTime()-2*3600e3);else at.setHours(8,0,0,0)}else at.setDate(at.getDate()-n);
+  var k="r"+nid("rem:"+a.id+":"+n);if(at.getTime()<=now&&now-at.getTime()<12*3600e3&&!fired[k]){fired[k]=now;var ttl="🔔 "+(n===0?t("remToday"):n===1?t("remTomorrow"):n===2?t("remIn2"):t("remInDays").replace("{n}",n));
+   var sys=show(nid("rem:"+a.id+":"+n),ttl,(a.place||"")+(a.time?" · 🕒 "+a.time:"")+" · "+fmtDate(a.date));if(!sys)playSel()}})});
+ for(var k in fired)if(now-fired[k]>40*864e5)delete fired[k];lss("fs_nt_fired",JSON.stringify(fired))}
+function sched(){clearTimeout(syncT);syncT=setTimeout(function(){try{syncRem()}catch(e){}},800)}
+var _render=render;render=function(){var r=_render.apply(this,arguments);try{sched();if(S.me&&!NS.asked&&useLN()){NS.asked=1;setupLN(true)}}catch(e){}return r};
+setInterval(function(){try{sched();webRemTick()}catch(e){}},60000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)sched()});
+/* settings card */
+function card(){var n=native(),av=useLN();
+ var hint=n?(av?(NS.perm&&NS.perm!=="granted"&&NS.perm!=="prompt"?"⚠️ "+t("ntDenied"):t("ntHintApp")):"⚠️ "+t("ntOld")):(window.Notification&&Notification.permission==="denied"?"⚠️ "+t("ntDenied"):t("ntHintWeb"));
+ return '<div class="card" id="ntCard"><span class="lbl">🔔 '+t("ntT")+'</span>'+
+ '<label class="ck '+(on()?"on":"")+'" style="align-self:flex-start"><input type="checkbox" id="ntOn" '+(on()?"checked":"")+'><span>'+t("ntOn")+'</span></label>'+
+ '<div class="field"><span class="lbl">'+t("ntSnd")+'</span><div class="chips">'+SOUNDS.map(function(s){return '<button type="button" class="pchip '+(snd()===s?"on":"")+'" data-ntsnd="'+s+'">'+(s==="system"?"📱 ":"🎵 ")+t("s_"+s)+'</button>'}).join("")+'</div></div>'+
+ '<div class="row"><button type="button" class="btn small soft" id="ntTest">🔔 '+t("ntTest")+'</button></div>'+
+ '<p class="sub">'+esc(hint)+'</p></div>'}
+function wire(){var c=document.getElementById("ntCard");if(!c)return;
+ c.querySelector("#ntOn").onchange=function(e){lss("fs_nt_on",e.target.checked?"1":"0");lastSig="";
+  var go2=function(){redraw()};if(e.target.checked){if(useLN())setupLN(true).then(go2);else if(window.Notification&&Notification.permission==="default")Notification.requestPermission().then(go2);else go2()}else{sched();go2()}};
+ c.querySelectorAll("[data-ntsnd]").forEach(function(b){b.onclick=function(){lss("fs_nt_snd",b.dataset.ntsnd);lastSig="";sched();playSel(b.dataset.ntsnd);redraw()}});
+ c.querySelector("#ntTest").onclick=function(){var go3=function(){var sys=show(nid("test"+Date.now()),"📩 "+t("ntTestT"),t("ntTestB"));if(!sys)playSel();setTimeout(redraw,300)};
+  if(useLN())setupLN(true).then(go3);else if(window.Notification&&Notification.permission==="default")Notification.requestPermission().then(go3);else go3()}}
+function redraw(){var c=document.getElementById("ntCard");if(!c)return;c.outerHTML=card();wire()}
+var _set=SCREENS.settings;SCREENS.settings=function(){var r=_set.apply(this,arguments);try{var v=document.querySelector("#view")||document;var a=v.querySelector(".actions");var h=card();
+ if(a)a.insertAdjacentHTML("beforebegin",h);else(v.querySelector(".card:last-of-type")||v).insertAdjacentHTML("afterend",h);wire();if(useLN()&&!NS.perm)setupLN(false).then(redraw)}catch(e){}return r};
+window.__nt={plan:plan,show:show,useLN:useLN};
+})();
+</script>
 </body>
 </html>

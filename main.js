@@ -27,6 +27,7 @@ function createWindow() {
 let lastUpdate = null;
 function pushUpdate(d) { lastUpdate = d; if (win && !win.isDestroyed()) win.webContents.send('gd-update', d); }
 
+if (process.platform === 'win32') app.setAppUserModelId('com.algraoui.familytasks');
 app.whenReady().then(() => {
   ipcMain.on('gd-version', (e) => { e.returnValue = app.getVersion(); });
   ipcMain.on('gd-ready', () => { if (lastUpdate && win) win.webContents.send('gd-update', lastUpdate); });

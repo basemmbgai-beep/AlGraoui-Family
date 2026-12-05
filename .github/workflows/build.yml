@@ -16,6 +16,7 @@ on:
       - package.json
       - icon.png
       - logo-1024.png
+      - sounds/**
       - .github/workflows/build.yml
 
 permissions:
@@ -73,7 +74,7 @@ jobs:
         run: |
           mkdir cap && cd cap
           npm init -y
-          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/local-notifications@6
           mkdir www
           echo '<html><body>loading</body></html>' > www/index.html
           cat > capacitor.config.json <<JSON
@@ -82,7 +83,8 @@ jobs:
             "appName": "AlGraoui Family",
             "webDir": "www",
             "server": { "url": "https://basemmbgai-beep.github.io/AlGraoui-Family/" },
-            "android": { "appendUserAgent": "AlGraouiApp/${APP_V}" }
+            "android": { "appendUserAgent": "AlGraouiApp/${APP_V}" },
+            "plugins": { "LocalNotifications": { "smallIcon": "ic_stat_notify", "iconColor": "#2F6FD6" } }
           }
           JSON
           npx cap add android
@@ -100,7 +102,33 @@ jobs:
                   img.save(f"{res}/mipmap-{d}/{name}")
           for f in glob.glob(f"{res}/mipmap-anydpi-v26/*.xml"):
               os.remove(f)
+          # Small white notification icon (house with heart cut-out)
+          from PIL import ImageDraw
+          for d, px in {"mdpi": 24, "hdpi": 36, "xhdpi": 48, "xxhdpi": 72, "xxxhdpi": 96}.items():
+              S = px * 8
+              im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+              dr = ImageDraw.Draw(im)
+              dr.polygon([(S*.5, S*.08), (S*.94, S*.46), (S*.94, S*.92), (S*.06, S*.92), (S*.06, S*.46)], fill=(255, 255, 255, 255))
+              cx, cy, r = S*.5, S*.56, S*.11
+              dr.ellipse([cx-2*r, cy-r*1.6, cx, cy+r*.4], fill=(0, 0, 0, 0))
+              dr.ellipse([cx, cy-r*1.6, cx+2*r, cy+r*.4], fill=(0, 0, 0, 0))
+              dr.polygon([(cx-2*r+S*.004, cy-r*.4), (cx+2*r-S*.004, cy-r*.4), (cx, cy+r*1.9)], fill=(0, 0, 0, 0))
+              os.makedirs(f"{res}/drawable-{d}", exist_ok=True)
+              im.resize((px, px), Image.LANCZOS).save(f"{res}/drawable-{d}/ic_stat_notify.png")
+          # Notification sounds
+          import shutil
+          os.makedirs(f"{res}/raw", exist_ok=True)
+          for f in glob.glob("../sounds/*.wav"):
+              shutil.copy(f, f"{res}/raw/al_" + os.path.basename(f))
+          # Exact alarms so reminders arrive on time
+          mf = "android/app/src/main/AndroidManifest.xml"
+          m = open(mf).read()
+          add = "".join(f'    <uses-permission android:name="android.permission.{x}" />\n' for x in ("POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM", "USE_EXACT_ALARM", "RECEIVE_BOOT_COMPLETED", "VIBRATE") if x not in m)
+          m = m.replace("</manifest>", add + "</manifest>")
+          open(mf, "w").write(m)
+          print(open(mf).read())
           PY
+          npx cap sync android
           cd android
           # Stable signing key so every APK can update the previous one
           mkdir -p ~/.android && cp ../../debug.keystore ~/.android/debug.keystore
