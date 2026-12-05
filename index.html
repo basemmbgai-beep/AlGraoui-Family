@@ -387,7 +387,7 @@ async function patch(col,id,data){if(S.db)return S.db.doc(col+"/"+id).update(dat
 async function del(col,id){if(S.db)return S.db.doc(col+"/"+id).delete();S[col]=S[col].filter(x=>x.id!==id);local.save()}
 async function saveConfig(cfg){cfg={...cfg,reminders:cfg.reminders??S.config.reminders,cats:cfg.cats??S.config.cats,catImgs:cfg.catImgs??S.config.catImgs,adminPass:cfg.adminPass??S.config.adminPass};if(cfg.reminders===undefined)delete cfg.reminders;if(cfg.cats===undefined)delete cfg.cats;if(cfg.catImgs===undefined)delete cfg.catImgs;if(cfg.adminPass===undefined)delete cfg.adminPass;S.config=cfg;applyLook();if(S.db)return S.db.doc("config/app").set(cfg);local.save()}
 const strip=o=>{const{id,...r}=o;return r};
-const FORM_SCREENS=new Set(["adminpw","request","editUser","appearance","passwords","pass","apptEdit","editItem"]);
+const FORM_SCREENS=new Set(["adminpw","request","special","editUser","appearance","passwords","pass","apptEdit","editItem"]);
 S.acct=null;S.autoTried=false;
 (async()=>{await Promise.resolve();try{const u=window.claude&&await window.claude.use("user");if(u&&u.id){S.acct=await u.id();tryAutoLogin()}}catch(e){}})();
 function tryAutoLogin(){
@@ -510,12 +510,13 @@ const SCREENS={
   S.form.pin="";drawPin();
  },
  dash(){
-  const u=meU();const mine=S.orders.filter(o=>o.to===S.me&&!o.done).length;const open=S.orders.filter(o=>!o.done).length;
+  const u=meU();const mine=S.orders.filter(o=>o.to===S.me&&!o.done).length;const open=SO().filter(o=>!o.done).length;
   const a=(go,ic,title,sub,badge,cls="")=>`<button class="action ${cls}" data-go="${go}"><span class="ic">${ic}</span><span class="tx"><b>${title}</b><small>${sub}</small></span>${badge?`<span class="badge">${badge}</span>`:""}</button>`;
   if(isAdmin()&&!S.fixShown&&fixCount()){S.fixShown=true;setTimeout(openFix,300)}
   view.innerHTML=fixBanner()+reminderBanner()+`<div class="hello">${av(u,"xl")}<div><p class="sub">${t("hello")}</p><h2>${esc(dn(u))} ${esc(u.lastName||"")}</h2></div></div>
   <div class="actions">
    ${isParent()?`<div class="pair">${a("request",I.cart,t("request"),t("requestSub"),0,"primary")}${a("appts",I.cal,t("appts"),t("apptsSub"),S.appts.filter(x=>x.date>=today()).length,"alt")}</div>`:a("request",I.cart,t("request"),t("requestSub"),0,"primary")}
+   ${a("special",I.home,t("spBtn"),t("spBtnSub"),0)}
    ${a("mine",I.check,t("myTasks"),t("myTasksSub"),mine)}
    ${a("mydone",I.report,t("myDone"),t("myDoneSub"),0)}
    ${isParent()?a("all",I.list,t("allTasks"),t("allTasksSub"),open):""}
@@ -529,7 +530,7 @@ const SCREENS={
  request(){
   const f=S.form;if(!f.date)f.date=today();
   const places=[...new Set([...S.places.map(p=>p.name),f.place].filter(Boolean))].sort((a,b)=>a.localeCompare(b,LOCALE[S.lang]));
-  const sent=S.orders.filter(o=>o.from===S.me&&!o.done);
+  const sent=SO().filter(o=>o.from===S.me&&!o.done);
   const pickUI=S.reqMode!=="type"&&!f.editId&&!f.newMode;
   view.innerHTML=`<div class="card"><div class="topline"><h2>${f.editId?t("editRequest"):t("request")}</h2>${f.editId?backTo(f.ret||"request"):""}</div>
    <div class="field"><span class="lbl">${t("whoFrom")}</span>${personGrid(f.to,"pickto",f.editId?null:S.me,true)}</div>
@@ -556,20 +557,41 @@ const SCREENS={
   $("#placeSel").onchange=e=>{f.place=e.target.value;if(pickUI&&f.pkView==="place")render()};$("#date").onchange=e=>f.date=e.target.value;$("#qty").oninput=e=>f.qty=e.target.value;
  },
  mine(){
-  const items=S.orders.filter(o=>o.to===S.me&&!o.done);
-  view.innerHTML=`<div class="topline"><h2>${t("myTasks")}</h2></div>${modeTabs()}${items.length?groups(items,{check:true,edit:true,del:isParent(),bulk:true}):`<div class="card empty"><b>${t("noMine")}</b>${t("noMineSub")}</div>`}${homeBtn}`;
+  const ns=SO().filter(o=>o.to===S.me&&!o.done).length,np=SP().filter(o=>o.to===S.me&&!o.done).length;
+  const a=(go,ic,title,sub,badge)=>`<button class="action" data-go="${go}"><span class="ic">${ic}</span><span class="tx"><b>${title}</b><small>${sub}</small></span>${badge?`<span class="badge">${badge}</span>`:""}</button>`;
+  view.innerHTML=`<div class="topline"><h2>${t("myTasks")}</h2></div><div class="actions">${a("mineShop",I.cart,t("request"),t("myTasksSub"),ns)}${a("mineSpecial",I.home,t("spBtn"),t("spMineSub"),np)}</div>${homeBtn}`;
+ },
+ special(){
+  const f=S.form;if(!f.date)f.date=today();
+  const sent=SP().filter(o=>o.from===S.me&&!o.done).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  view.innerHTML=`<div class="card"><div class="topline"><h2>${t("spBtn")}</h2></div>
+   <div class="field"><span class="lbl">${t("whoFrom")}</span>${personGrid(f.to,"pickto",null,true)}</div>
+   <div class="field"><label for="spItem">${t("spTask")}</label><input type="text" id="spItem" placeholder="${t("spPh")}" value="${esc(f.item||"")}" autocomplete="off"></div>
+   <div class="field"><label for="spNote">${t("spNote")}</label><textarea id="spNote" rows="2">${esc(f.note||"")}</textarea></div>
+   <div class="field"><label for="spDate">${t("reqDate")}</label><input type="date" id="spDate" value="${esc(f.date)}"></div>
+   <button class="btn grad" data-act="spSend">${I.check}${t("send")}</button></div>
+   ${sent.length?`<p class="sec-title">${t("spSent")}</p><section class="group"><div class="list" style="border:0;border-radius:0">${sent.map(x=>spRow(x,{del:true})).join("")}</div></section>`:""}${homeBtn}`;
+  $("#spItem").oninput=e=>f.item=e.target.value;$("#spNote").oninput=e=>f.note=e.target.value;$("#spDate").onchange=e=>f.date=e.target.value;
+ },
+ mineShop(){
+  const items=SO().filter(o=>o.to===S.me&&!o.done);
+  view.innerHTML=`<div class="topline"><h2>${t("request")}</h2></div>${modeTabs()}${items.length?groups(items,{check:true,edit:true,del:isParent(),bulk:true}):`<div class="card empty"><b>${t("noMine")}</b>${t("noMineSub")}</div>`}${homeBtn}`;
+ },
+ mineSpecial(){
+  const items=SP().filter(o=>o.to===S.me&&!o.done).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  view.innerHTML=`<div class="topline"><h2>${t("spBtn")}</h2></div>${items.length?`<section class="group"><div class="list" style="border:0;border-radius:0">${items.map(x=>spRow(x,{check:true,del:isParent()})).join("")}</div></section>`:`<div class="card empty"><b>${t("spNone")}</b>${t("spNoneSub")}</div>`}${homeBtn}`;
  },
  all(){
-  const items=S.orders.filter(o=>!o.done);
+  const items=SO().filter(o=>!o.done);
   view.innerHTML=`<div class="topline"><h2>${t("allTasks")}</h2></div>${modeTabs()}${items.length?groups(items,{check:false,fromTo:true,del:true,edit:true,bulk:true,doneAll:true}):`<div class="card empty"><b>${t("noAll")}</b></div>`}${homeBtn}`;
  },
  mydone(){
-  const items=S.orders.filter(o=>o.done&&(o.doneBy===S.me||o.to===S.me));
+  const items=SO().filter(o=>o.done&&(o.doneBy===S.me||o.to===S.me));
   view.innerHTML=`<div class="topline"><h2>${t("myDone")}</h2></div>${sortSelect()}${doneList(items,{undo:true})}${homeBtn}`;
  },
  done(){
   if(!isParent())return go("dash");
-  const all=S.orders.filter(o=>o.done);
+  const all=SO().filter(o=>o.done);
   const items=filterDone(all);
   const doers=[...new Set(all.map(o=>o.doneBy).filter(Boolean))].map(user).filter(Boolean);
   view.innerHTML=`<div class="topline"><h2>${t("doneTasks")}</h2></div>
@@ -855,7 +877,7 @@ const BT={ar:{done:"إنهاء الكل",del:"إلغاء الكل",doneP:"إنه
  nl:{done:"Alles afronden",del:"Alles annuleren",doneP:"Deze plaats afronden",delP:"Deze plaats annuleren",ok:"Bevestigen?",doneT:"Taken afgerond",delT:"Taken geannuleerd"}};
 const bt=k=>(BT[S.lang]||BT.en)[k];
 function scopeItems(place,act){
-  let l=S.screen==="mine"?S.orders.filter(o=>o.to===S.me&&!o.done):S.orders.filter(o=>!o.done);
+  let l=S.screen==="mineShop"?SO().filter(o=>o.to===S.me&&!o.done):SO().filter(o=>!o.done);
   if(place==="*"){if(S.pfilter!=="*"&&l.some(x=>altsOf(x).includes(S.pfilter)))l=l.filter(x=>altsOf(x).includes(S.pfilter))}
   else{l=l.filter(x=>altsOf(x).includes(place));if(act==="del")l=l.filter(x=>altsOf(x).length===1)}
   return l}
@@ -908,6 +930,16 @@ const plLogo=n=>{const p=n&&S.places.find(x=>x.name===n);return p&&p.logo||""};
 const plImg=n=>`<img class="plg" src="${esc(plLogo(n))}" alt="${esc(n)}" title="${esc(n)}">`;
 const plChip=n=>plLogo(n)?plImg(n):esc(n);
 const plTag=n=>plLogo(n)?plImg(n):`📍 ${esc(n||PT("anyPlace"))}`;
+const SO=()=>S.orders.filter(o=>o.kind!=="special"),SP=()=>S.orders.filter(o=>o.kind==="special");
+function spRow(x,o){
+  const arrow=S.lang==="ar"?"←":"→";
+  return `<div class="urow" style="align-items:flex-start">${o.check?`<button class="btn soft small" data-spdone="${esc(x.id)}" aria-label="${t("markedDone")}">✓</button>`:av(user(x.to),"md")}
+   <div class="txt"><div class="name" style="font-size:1.1rem">${esc(x.item)}</div>
+   <div class="meta">${esc(nm(x.from))} ${arrow} <b>${esc(nm(x.to))}</b> · ${fmtDate(x.reqDate||x.createdAt)}</div>${x.note?`<div class="meta">${esc(x.note)}</div>`:""}</div>
+   ${o.del||x.from===S.me?`<button class="x ${S.armed==="sp:"+x.id?"armed":""}" data-spdel="${esc(x.id)}" aria-label="${t("delete")}">×</button>`:""}</div>`}
+Object.assign(T.ar,{spBtn:"مهام خاصة",spBtnSub:"مهام منزلية وغيرها لأحد أفراد العائلة",spMineSub:"المهام الخاصة المطلوبة منك",spTask:"المهمة",spPh:"مثلاً: ترتيب الغرفة، إخراج القمامة",spNote:"ملاحظات (اختياري)",spSent:"مهام أرسلتها",spNone:"لا توجد مهام خاصة",spNoneSub:"عندما يكلّفك أحد بمهمة خاصة ستظهر هنا.",spNeedTask:"اكتب المهمة",spSentTo:"تم إرسال المهمة إلى"});
+Object.assign(T.en,{spBtn:"Special tasks",spBtnSub:"Household and other tasks for a family member",spMineSub:"Special tasks assigned to you",spTask:"Task",spPh:"e.g. tidy the room, take out the trash",spNote:"Notes (optional)",spSent:"Tasks I sent",spNone:"No special tasks",spNoneSub:"When someone gives you a special task, it shows up here.",spNeedTask:"Type the task",spSentTo:"Task sent to"});
+Object.assign(T.nl,{spBtn:"Speciale taken",spBtnSub:"Huishoudelijke en andere taken voor een gezinslid",spMineSub:"Speciale taken voor jou",spTask:"Taak",spPh:"bijv. kamer opruimen, vuilnis buiten zetten",spNote:"Opmerking (optioneel)",spSent:"Door mij verstuurde taken",spNone:"Geen speciale taken",spNoneSub:"Als iemand je een speciale taak geeft, verschijnt die hier.",spNeedTask:"Typ de taak",spSentTo:"Taak verstuurd naar"});
 const altsOf=o=>Array.isArray(o.places)&&o.places.length>1?o.places:[o.place||""];
 const orChip=o=>{const a=altsOf(o);return a.length>1?` <span class="qchip orchip">🔀 ${a.map(p=>plLogo(p)?plImg(p):esc(p||PT("anyPlace"))).join(` ${PT("orOr")} `)}</span>`:""};
 const altCls=o=>altsOf(o).length>1?"alt":"";
@@ -963,7 +995,7 @@ async function getSample(){
         throw{code:"gen",message:msg}}}}}
 function suggestPlace(it){
   if((it.places||[]).length)return it.places[0];
-  const os=S.orders.filter(o=>o.place&&(o.itemId===it.id||norm(o.item)===norm(it.name)));
+  const os=SO().filter(o=>o.place&&(o.itemId===it.id||norm(o.item)===norm(it.name)));
   if(!os.length)return "";
   const cnt={};for(const o of os)cnt[o.place]=(cnt[o.place]||0)+1;
   const mx=Math.max(...Object.values(cnt)),tops=Object.keys(cnt).filter(k=>cnt[k]===mx);
@@ -1013,7 +1045,7 @@ async function impSend(){const I=S.imp;if(!I.to)return toast(t("needPerson"));le
     await put("orders",uid(),{qty:qv(r.qty),unit:r.unit,item:it.name,itemId:it.id,place:r.place||"",places:[],from:S.me,to:I.to,reqDate:today(),createdAt:Date.now(),done:false,photo:""});n++}
   $("#impBox").hidden=true;S.imp=null;toast(PT("impDone")+" ("+n+")");render()}
 function placeItems(P){const cnt=new Map();
-  for(const o of S.orders){if(!altsOf(o).includes(P))continue;const it=itemOf(o)||(isParent()?findItem(o.item):null);if(it)cnt.set(it.id,(cnt.get(it.id)||0)+1)}
+  for(const o of SO()){if(!altsOf(o).includes(P))continue;const it=itemOf(o)||(isParent()?findItem(o.item):null);if(it)cnt.set(it.id,(cnt.get(it.id)||0)+1)}
   for(const it of S.items)if(Array.isArray(it.places)&&it.places.includes(P)&&!cnt.has(it.id))cnt.set(it.id,0);
   return [...cnt.entries()].map(([id,n])=>({it:S.items.find(x=>x.id===id),n})).filter(x=>x.it&&(isParent()||!x.it.review)).sort((a,b)=>b.n-a.n||String(a.it.name).localeCompare(String(b.it.name),LOCALE[S.lang])).map(x=>x.it)}
 function pickGrid(f){
@@ -1185,7 +1217,7 @@ document.addEventListener("click",async e=>{
   if(d.act==="pinDel"){S.form.pin=(S.form.pin||"").slice(0,-1);drawPin();return}
   if(d.act==="login"){const u=user(S.form.uid);if(!S.form.pin)return;if(await hash(u.id,S.form.pin)===u.pass){S.me=u.id;rememberMe(u.id);go("dash")}
     else{toast(t("wrongPass"));S.form.pin="";drawPin();const b=$("#pinbox");b.classList.remove("shake");void b.offsetWidth;b.classList.add("shake")}return}
-  if(d.act==="upBack"){const P={pass:"home",dash:"home",request:S.form.editId?(S.form.ret||"dash"):"dash",mine:"dash",mydone:"dash",all:"dash",done:"dash",appts:"dash",settings:"dash",users:"settings",shops:"settings",adminpw:"settings",passwords:"settings",appearance:"settings",editUser:isAdmin()&&S.form.id!==S.me?"users":"settings",apptEdit:"appts",apptPlaces:"appts",items:isAdmin()?"dash":"settings",notify:"settings",editItem:"items"};
+  if(d.act==="upBack"){const P={pass:"home",dash:"home",request:S.form.editId?(S.form.ret||"dash"):"dash",mine:"dash",mineShop:"mine",mineSpecial:"mine",special:"dash",mydone:"dash",all:"dash",done:"dash",appts:"dash",settings:"dash",users:"settings",shops:"settings",adminpw:"settings",passwords:"settings",appearance:"settings",editUser:isAdmin()&&S.form.id!==S.me?"users":"settings",apptEdit:"appts",apptPlaces:"appts",items:isAdmin()?"dash":"settings",notify:"settings",editItem:"items"};
     const to=P[S.screen]||"dash";if(to==="home"&&S.screen==="dash"){S.sw=false;await forgetMe()}if(to==="home")S.me=null;go(to,to==="request"?{}:S.form);return}
   if(d.act==="switch"){if(!(S.me==="baba"||S.sw))return;const run=()=>{S.sw=true;S.me=null;go("home")};if(adminLocked())askAdminPass(run);else run();return}
   if(d.act==="logout"){S.adminOK=false;S.fixShown=false;S.sw=false;await forgetMe();S.me=null;go("home");return}
@@ -1193,6 +1225,11 @@ document.addEventListener("click",async e=>{
   if(d.act==="showAddPlace"){S.form.addingPlace=true;$("#addPlaceBox").hidden=false;$("#newPlace").focus();return}
   if(d.act==="savePlace"){const n=$("#newPlace").value.trim();if(!n)return;if(!S.places.some(p=>p.name===n))await put("places",uid(),{name:n});
     S.form.place=n;S.form.addingPlace=false;render();toast(t("saved"));return}
+  if(d.act==="spSend"){const f=S.form;const task=(f.item||"").trim();if(!f.to)return toast(t("needPerson"));if(!task)return toast(t("spNeedTask"));
+    await put("orders",uid(),{kind:"special",item:task,note:(f.note||"").trim(),from:S.me,to:f.to,reqDate:f.date||today(),createdAt:Date.now(),done:false});
+    toast(t("spSentTo")+" "+nm(f.to));S.form={to:f.to,date:f.date};render();return}
+  if(d.spdone){await patch("orders",d.spdone,{done:true,doneBy:S.me,doneAt:Date.now()});toast(t("markedDone"));render();return}
+  if(d.spdel){if(arm("sp:"+d.spdel)){await del("orders",d.spdel);toast(t("deleted"));render()}return}
   if(d.act==="send"){const f=S.form;f.item=(f.item||"").trim();
     if(!f.orMode){const m=f.item.match(/^(.+?)\s+(?:من|from|bij)\s+(.+)$/i);
       if(m){const parts=m[2].split(/\s+(?:or|أو|of)\s+|\s*\/\s*/i).map(x=>x.trim()).filter(Boolean);
@@ -1221,7 +1258,7 @@ document.addEventListener("click",async e=>{
       for(const o of l){if(act==="del")await del("orders",o.id);else await patch("orders",o.id,{done:true,doneBy:S.me,doneAt:Date.now()})}
       toast(bt(act==="del"?"delT":"doneT"));render()}return}
   if(d.delorder){if(arm("o:"+d.delorder)){await del("orders",d.delorder);toast(t("deleted"));render()}return}
-  if(d.act==="clearDone"){if(!isAdmin())return;if(adminLocked()){askAdminPass(null);return}if(arm("clear")){const w=S.clearWho||"all";for(const o of S.orders.filter(o=>o.done&&(w==="all"||o.doneBy===w)))await del("orders",o.id);S.clearWho="all";toast(t("deleted"));render()}return}
+  if(d.act==="clearDone"){if(!isAdmin())return;if(adminLocked()){askAdminPass(null);return}if(arm("clear")){const w=S.clearWho||"all";for(const o of SO().filter(o=>o.done&&(w==="all"||o.doneBy===w)))await del("orders",o.id);S.clearWho="all";toast(t("deleted"));render()}return}
   if(d.edit){const u=user(d.edit);go("editUser",{...u});return}
   if(d.act==="newUser"){go("editUser",{id:uid(),isNew:true,role:"member"});return}
   if(d.act==="pickPhoto"){pickImage("photo");return}
