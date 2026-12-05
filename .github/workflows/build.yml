@@ -12,6 +12,7 @@ on:
     branches: [main]
     paths:
       - main.js
+      - preload.js
       - package.json
       - icon.png
       - logo-1024.png
@@ -61,6 +62,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Set version
+        run: |
+          V="${{ github.event.inputs.version }}"
+          if [ -z "$V" ]; then
+            if [ "$GITHUB_REF_TYPE" = "tag" ]; then V="${GITHUB_REF_NAME#v}"; else V="1.1.${{ github.run_number }}"; fi
+          fi
+          echo "APP_V=$V" >> $GITHUB_ENV
       - name: Build APK
         run: |
           mkdir cap && cd cap
@@ -68,12 +76,13 @@ jobs:
           npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           mkdir www
           echo '<html><body>loading</body></html>' > www/index.html
-          cat > capacitor.config.json <<'JSON'
+          cat > capacitor.config.json <<JSON
           {
             "appId": "com.algraoui.familytasks",
             "appName": "AlGraoui Family",
             "webDir": "www",
-            "server": { "url": "https://basemmbgai-beep.github.io/AlGraoui-Family/" }
+            "server": { "url": "https://basemmbgai-beep.github.io/AlGraoui-Family/" },
+            "android": { "appendUserAgent": "AlGraouiApp/${APP_V}" }
           }
           JSON
           npx cap add android

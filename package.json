@@ -21,6 +21,7 @@
     "productName": "AlGraoui Family",
     "files": [
       "main.js",
+      "preload.js",
       "package.json",
       "icon.png"
     ],

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, shell } = require('electron');
+const { app, BrowserWindow, Menu, shell, ipcMain } = require('electron');
 
 const SITE = 'https://basemmbgai-beep.github.io/AlGraoui-Family/';
 const OFFLINE = 'data:text/html;charset=utf-8,' + encodeURIComponent(
@@ -10,7 +10,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1200, height: 850, minWidth: 420, minHeight: 600,
     title: 'AlGraoui Family', icon: require('path').join(__dirname, 'icon.png'), autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false }
+    webPreferences: { contextIsolation: true, nodeIntegration: false, preload: require('path').join(__dirname, 'preload.js') }
   });
   Menu.setApplicationMenu(null);
   win.loadURL(SITE);
@@ -23,11 +23,26 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
 }
 
+let lastUpdate = null;
+function pushUpdate(d) { lastUpdate = d; if (win && !win.isDestroyed()) win.webContents.send('gd-update', d); }
+
 app.whenReady().then(() => {
+  ipcMain.on('gd-version', (e) => { e.returnValue = app.getVersion(); });
+  ipcMain.on('gd-ready', () => { if (lastUpdate && win) win.webContents.send('gd-update', lastUpdate); });
   createWindow();
   try {
     const { autoUpdater } = require('electron-updater');
-    autoUpdater.checkForUpdatesAndNotify().catch(() => {});
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.on('update-available', (i) => pushUpdate({ state: 'available', version: i.version }));
+    autoUpdater.on('download-progress', (p) => pushUpdate({ state: 'progress', percent: Math.round(p.percent) }));
+    autoUpdater.on('update-downloaded', (i) => pushUpdate({ state: 'ready', version: i.version }));
+    autoUpdater.on('error', () => { if (lastUpdate && lastUpdate.state === 'progress') pushUpdate({ state: 'error' }); });
+    ipcMain.on('gd-download', () => autoUpdater.downloadUpdate().catch(() => pushUpdate({ state: 'error' })));
+    ipcMain.on('gd-install', () => autoUpdater.quitAndInstall());
+    const check = () => autoUpdater.checkForUpdates().catch(() => {});
+    check();
+    setInterval(check, 60 * 60 * 1000);
   } catch (e) {}
 });
 app.on('window-all-closed', () => app.quit());
