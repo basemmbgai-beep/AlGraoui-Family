@@ -893,11 +893,12 @@ Object.assign(PTX.nl,{adminPwT:"Beheerderswachtwoord",adminPwSub:"Beschermt inst
 Object.assign(PTX.ar,{impBtn:"📷 رفع قائمة (صورة أو نص)",impT:"رفع قائمة طلبات",impSub:"صوّر قائمة الواتساب أو الصقها، وسأحوّلها إلى مواد طلب",impPick:"اختر صورة أو أكثر",impText:"أو الصق نص القائمة هنا",impGo:"قراءة القائمة",impBusy:"جارٍ قراءة القائمة…",impFiles:"صور مختارة",impTo:"الطلب لـ",impSend:"إرسال الطلبات",impOk:"موجود",impNew:"جديد",impNone:"لم أجد أي مادة في القائمة",impNoPlace:"بدون مكان",needInput:"اختر صورة أو الصق نصاً",errGrant:"لم يتم السماح باستخدام Claude لقراءة القائمة",errImg:"قراءة الصور غير متاحة هنا",errRate:"طلبات كثيرة، حاول لاحقاً",errGen:"تعذّرت قراءة القائمة، حاول مرة أخرى",impDone:"تم إرسال الطلبات",impBack:"رجوع",impNewNote:"المواد «الجديدة» تُضاف لقائمة المراجعة عند بابا",impNA:"قراءة القوائم غير متاحة في هذا العرض"});
 Object.assign(PTX.en,{impBtn:"📷 Upload a list (photo or text)",impT:"Upload a request list",impSub:"Photograph a WhatsApp list or paste it and I will turn it into requests",impPick:"Choose one or more photos",impText:"or paste the list text here",impGo:"Read the list",impBusy:"Reading the list…",impFiles:"photos selected",impTo:"Request for",impSend:"Send requests",impOk:"known",impNew:"new",impNone:"No items found in the list",impNoPlace:"no place",needInput:"Choose a photo or paste text",errGrant:"Claude was not allowed to read the list",errImg:"Reading photos is not available here",errRate:"Too many requests, try later",errGen:"Could not read the list, try again",impDone:"Requests sent",impBack:"Back",impNewNote:"“New” items go to baba's review list",impNA:"List reading is not available in this view"});
 Object.assign(PTX.nl,{impBtn:"📷 Lijst uploaden (foto of tekst)",impT:"Lijst uploaden",impSub:"Maak een foto van een WhatsApp-lijst of plak hem; ik maak er verzoeken van",impPick:"Kies een of meer foto's",impText:"of plak hier de tekst",impGo:"Lijst lezen",impBusy:"Lijst wordt gelezen…",impFiles:"foto's gekozen",impTo:"Verzoek voor",impSend:"Verzoeken versturen",impOk:"bekend",impNew:"nieuw",impNone:"Geen items gevonden",impNoPlace:"geen plaats",needInput:"Kies een foto of plak tekst",errGrant:"Claude mocht de lijst niet lezen",errImg:"Foto's lezen is hier niet beschikbaar",errRate:"Te veel verzoeken, probeer later",errGen:"Lijst lezen mislukt, probeer opnieuw",impDone:"Verzoeken verstuurd",impBack:"Terug",impNewNote:"“Nieuwe” items komen op de controlelijst van papa",impNA:"Lijst lezen is hier niet beschikbaar"});
-let _aiModel=null;
-async function getAIModel(){if(_aiModel)return _aiModel;
+let _aiCtx=null;
+async function getAIModels(){if(!_aiCtx){
   const V="11.10.0";const [A,B]=await Promise.all([import("https://www.gstatic.com/firebasejs/"+V+"/firebase-app.js"),import("https://www.gstatic.com/firebasejs/"+V+"/firebase-ai.js")]);
-  const app=A.initializeApp(FB_CONFIG,"ai-app");const ai=B.getAI(app,{backend:new B.GoogleAIBackend()});
-  _aiModel=B.getGenerativeModel(ai,{model:(S.config&&S.config.aiModel)||"gemini-2.5-flash",generationConfig:{responseMimeType:"application/json",temperature:0.1}});return _aiModel}
+  const app=A.initializeApp(FB_CONFIG,"ai-app");_aiCtx={B,ai:B.getAI(app,{backend:new B.GoogleAIBackend()})}}
+  const names=[(S.config&&S.config.aiModel)||"gemini-3.8-flash","gemini-3.5-flash-lite","gemini-2.5-flash-lite"].filter((x,i,a)=>a.indexOf(x)===i);
+  return names.map(n=>({n,m:_aiCtx.B.getGenerativeModel(_aiCtx.ai,{model:n,generationConfig:{responseMimeType:"application/json",temperature:0.1}})}))}
 function fileToB64(f,max=1600){return new Promise((res,rej)=>{const url=URL.createObjectURL(f),im=new Image();
   im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
     c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL("image/jpeg",0.85).split(",")[1])};
@@ -907,10 +908,13 @@ async function getSample(){
   if(typeof firebase==="undefined")return null;
   return{limits:async()=>({images:{maxCount:4}}),
     json:async(prompt,opts)=>{
-      try{const m=await getAIModel();const parts=[prompt];
+      let lastErr=null;
+      try{const ms=await getAIModels();const parts=[prompt];
         for(const f of (opts&&opts.images)||[])parts.push({inlineData:{mimeType:"image/jpeg",data:await fileToB64(f)}});
-        const r=await m.generateContent(parts);let tx=r.response.text().trim().replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();
-        return JSON.parse(tx)}
+        for(const {n,m} of ms){try{
+                const r=await m.generateContent(parts);let tx=r.response.text().trim().replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();
+        return JSON.parse(tx)}catch(e){lastErr=e;const mm=String(e&&e.message||e);if(/not found|404|no longer available|not supported/i.test(mm))continue;throw e}}
+        throw lastErr||new Error("no model")}
       catch(e){const msg=String(e&&e.message||e);console.warn("AI",e);
         if(/429|quota|RESOURCE_EXHAUSTED/i.test(msg))throw{code:"rate_limited"};
         throw{code:"gen",message:msg}}}}}
@@ -956,7 +960,7 @@ async function impAnalyze(){const I=S.imp,text=(I.text||"").trim();
     let arr=await sample.json(prompt,opts);if(arr&&!Array.isArray(arr))arr=arr.items||[];
     I.rows=(arr||[]).map(r=>({name:String(r&&r.name||"").trim().replace(/\s+/g," "),qty:r&&r.qty,unit:r&&r.unit})).filter(r=>r.name).map(r=>impRow(r.name,r.qty,r.unit));
     I.step="rev";renderImp();
-  }catch(e){const c=e&&e.code;I.step="in";I.err=c==="not_granted"||c==="sampling_disabled"?PT("errGrant"):c==="images_unavailable"?PT("errImg"):c==="rate_limited"?PT("errRate"):c==="cancelled"?"":PT("errGen");renderImp()}}
+  }catch(e){const c=e&&e.code;I.step="in";I.err=c==="not_granted"||c==="sampling_disabled"?PT("errGrant"):c==="images_unavailable"?PT("errImg"):c==="rate_limited"?PT("errRate"):c==="cancelled"?"":PT("errGen")+(e&&e.message?" ["+String(e.message).slice(0,220)+"]":"");renderImp()}}
 async function impSend(){const I=S.imp;if(!I.to)return toast(t("needPerson"));let n=0;
   for(const r of I.rows){if(!r.inc||!r.name)continue;
     let it=r.itemId?S.items.find(x=>x.id===r.itemId):findItem(r.name);
