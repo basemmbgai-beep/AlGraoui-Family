@@ -484,6 +484,7 @@ function render(){
   if(S.screen!=="home"&&S.screen!=="pass"&&!meU())S.screen="home";
   if(!meU()||!isAdmin()){const fb=$("#fixBox");if(fb)fb.hidden=true}
   (SCREENS[S.screen]||SCREENS.home)();
+  setTimeout(()=>{try{alertTick()}catch(e){}},0);
 }
 const homeBtn=`<button class="btn ghost home-btn" data-go="dash">${I.home}${t("mainMenu")}</button>`;
 const backTo=s=>`<button class="btn soft small" data-go="${s}">${S.lang==="ar"?"→":"←"} ${t("back")}</button>`;
@@ -564,23 +565,24 @@ const SCREENS={
   view.innerHTML=`<div class="topline"><h2>${t("myTasks")}</h2></div><div class="actions">${a("mineShop",I.cart,t("request"),t("myTasksSub"),ns)}${a("mineSpecial",I.home,t("spBtn"),t("spMineSub"),np)}</div>${homeBtn}`;
  },
  special(){
-  const f=S.form;if(!f.date)f.date=today();
-  const sent=SP().filter(o=>o.from===S.me&&!o.done).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  const f=S.form;
+  const sent=SP().filter(o=>o.from===S.me&&!o.done).sort(spSort);
   view.innerHTML=`<div class="card"><div class="topline"><h2>${t("spBtn")}</h2></div>
    <div class="field"><span class="lbl">${t("whoFrom")}</span>${personGrid(f.to,"pickto",null,true)}</div>
    <div class="field"><label for="spItem">${t("spTask")}</label><input type="text" id="spItem" placeholder="${t("spPh")}" value="${esc(f.item||"")}" autocomplete="off"></div>
    <div class="field"><label for="spNote">${t("spNote")}</label><textarea id="spNote" rows="2">${esc(f.note||"")}</textarea></div>
-   <div class="field"><label for="spDate">${t("reqDate")}</label><input type="date" id="spDate" value="${esc(f.date)}"></div>
+   <div class="grid2"><div class="field"><label for="spDate">${t("spDate")}</label><input type="date" id="spDate" value="${esc(f.date||"")}"></div>
+   <div class="field"><label for="spTime">${t("spTime")}</label><input type="time" id="spTime" value="${esc(f.time||"")}"></div></div>
    <button class="btn grad" data-act="spSend">${I.check}${t("send")}</button></div>
    ${sent.length?`<p class="sec-title">${t("spSent")}</p><section class="group"><div class="list" style="border:0;border-radius:0">${sent.map(x=>spRow(x,{del:true})).join("")}</div></section>`:""}${homeBtn}`;
-  $("#spItem").oninput=e=>f.item=e.target.value;$("#spNote").oninput=e=>f.note=e.target.value;$("#spDate").onchange=e=>f.date=e.target.value;
+  $("#spItem").oninput=e=>f.item=e.target.value;$("#spNote").oninput=e=>f.note=e.target.value;$("#spDate").onchange=e=>f.date=e.target.value;$("#spTime").onchange=e=>f.time=e.target.value;
  },
  mineShop(){
   const items=SO().filter(o=>o.to===S.me&&!o.done);
   view.innerHTML=`<div class="topline"><h2>${t("request")}</h2></div>${modeTabs()}${items.length?groups(items,{check:true,edit:true,del:isParent(),bulk:true}):`<div class="card empty"><b>${t("noMine")}</b>${t("noMineSub")}</div>`}${homeBtn}`;
  },
  mineSpecial(){
-  const items=SP().filter(o=>o.to===S.me&&!o.done).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  const items=SP().filter(o=>o.to===S.me&&!o.done).sort(spSort);
   view.innerHTML=`<div class="topline"><h2>${t("spBtn")}</h2></div>${items.length?`<section class="group"><div class="list" style="border:0;border-radius:0">${items.map(x=>spRow(x,{check:true,del:isParent()})).join("")}</div></section>`:`<div class="card empty"><b>${t("spNone")}</b>${t("spNoneSub")}</div>`}${homeBtn}`;
  },
  all(){
@@ -861,7 +863,7 @@ const pl=p=>p||t("optPlace");
 const qv=v=>{const n=parseFloat(String(v??"").replace(",","."));return isFinite(n)&&n>0?Math.round(n*1000)/1000:1};
 const qtxt=o=>o.qty?`${String(o.qty).replace(".",S.lang==="nl"?",":".")} ${t("u_"+(o.unit||"pc"))}`:"";
 const catChip=o=>{const it=itemOf(o)||findItem(o.item);return it&&it.cat?` <span class="qchip" style="background:var(--soft)"><span class="cmini">${catPic(it.cat)}</span> ${esc(catName(it.cat))}</span>`:""};
-const qchip=o=>(o.qty?`<span class="qchip">${esc(qtxt(o))}</span>`:"")+catChip(o)+orChip(o);
+const qchip=o=>(o.qty?`<span class="qchip">${esc(qtxt(o))}</span>`:"")+catChip(o)+orChip(o)+ackChip(o);
 function modeTabs(){return `<div class="tabs" role="group">${["text","grid","detail"].map(m=>`<button class="${S.viewMode===m?"on":""}" data-mode="${m}">${{text:"☰ "+t("textOnly"),grid:"▦ "+t("thumbs"),detail:"▤ "+t("withDetails")}[m]}</button>`).join("")}</div>`}
 function showSugg(){
   const box=$("#sugg"),inp=$("#item");if(!box||!inp)return;
@@ -950,11 +952,37 @@ Object.assign(T.en,{secT:"Security and sign-in",curPin:"Current PIN",newPin:"New
 Object.assign(T.nl,{secT:"Beveiliging en inloggen",curPin:"Huidige pincode",newPin:"Nieuwe pincode (min. 4 tekens)",changePin:"Pincode opslaan",pinSaved:"Pincode opgeslagen",pinWrong:"Huidige pincode is onjuist",pinShort:"Pincode is te kort",bioT:"Inloggen met vingerafdruk op dit apparaat",bioEnable:"Vingerafdruk aanzetten",bioDisable:"Vingerafdruk uitzetten",bioOn_:"Vingerafdruk staat aan op dit apparaat",bioNo:"Vingerafdruk wordt op dit apparaat of in deze browser niet ondersteund",bioFail:"Vingerafdruk aanzetten mislukt",bioBtn:"Inloggen met vingerafdruk"});
 async function drawBio(){const box=$("#bioBox");if(!box||!S.me)return;const ok=await bioSupported();if(!$("#bioBox"))return;
   box.innerHTML=!ok?`<span class="sub">${t("bioNo")}</span>`:bioOn(S.me)?`<span class="sub">✓ ${t("bioOn_")}</span><button class="btn danger small" data-act="bioOff">${t("bioDisable")}</button>`:`<button class="btn small" data-act="bioOn">${t("bioEnable")}</button>`}
+const spSort=(a,b)=>((a.reqDate||"9999")+(a.time||"99:99")).localeCompare((b.reqDate||"9999")+(b.time||"99:99"))||((a.createdAt||0)-(b.createdAt||0));
+const fmtT=ts=>{try{return new Date(ts).toLocaleTimeString(LOCALE[S.lang]||undefined,{hour:"2-digit",minute:"2-digit"})}catch(e){return""}};
+const ackChip=o=>{if(!o||!o.needAck||o.from!==S.me||o.done)return"";return o.ackAt?` <span class="qchip" style="background:#1f7a46;color:#fff">✓ ${t("ackSeen")} ${fmtT(o.ackAt)}</span>`:` <span class="qchip">⏳ ${t("ackWait")}</span>`};
+Object.assign(T.ar,{spDate:"التاريخ (اختياري)",spTime:"الوقت (اختياري)",ackNew:"مهمة جديدة",ackBtn:"تم",ackSeen:"استلمها",ackWait:"لم يقرأها بعد",ackToast:"استلم المهمة وقرأها"});
+Object.assign(T.en,{spDate:"Date (optional)",spTime:"Time (optional)",ackNew:"New task",ackBtn:"Done",ackSeen:"Seen",ackWait:"Not read yet",ackToast:"got and read the task"});
+Object.assign(T.nl,{spDate:"Datum (optioneel)",spTime:"Tijd (optioneel)",ackNew:"Nieuwe taak",ackBtn:"Gezien",ackSeen:"Gezien",ackWait:"Nog niet gelezen",ackToast:"heeft de taak gelezen"});
+const ALERT={last:{},ctx:null,seen:{}};
+function unlockAudio(){try{if(!ALERT.ctx)ALERT.ctx=new(window.AudioContext||window.webkitAudioContext)();if(ALERT.ctx.state==="suspended")ALERT.ctx.resume()}catch(e){}}
+document.addEventListener("pointerdown",unlockAudio,{passive:true});document.addEventListener("keydown",unlockAudio);
+function ding(){unlockAudio();const c=ALERT.ctx;if(!c)return;const t0=c.currentTime;[[880,0],[1175,.18],[1568,.36]].forEach(([f,d])=>{const o=c.createOscillator(),g=c.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.4,t0+d+.02);g.gain.exponentialRampToValueAtTime(.001,t0+d+.5);o.connect(g);g.connect(c.destination);o.start(t0+d);o.stop(t0+d+.55)});try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+const pendingAck=()=>S.me?S.orders.filter(o=>o.needAck&&!o.ackAt&&!o.done&&o.to===S.me&&o.from!==S.me):[];
+function desktopNotify(list){try{if(!window.Notification)return;if(Notification.permission==="granted"){const o=list[0];new Notification(t("ackNew")+" · "+nm(o.from),{body:iname(o)+(list.length>1?" (+"+(list.length-1)+")":""),silent:true})}else if(Notification.permission==="default")Notification.requestPermission()}catch(e){}}
+function renderAlert(list){let box=document.getElementById("ackBox");
+  if(!list.length){if(box)box.remove();return}
+  if(!box){box=document.createElement("div");box.id="ackBox";box.style.cssText="position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px";
+    box.onclick=async e=>{const b=e.target.closest("[data-ackid]");if(!b)return;const id=b.dataset.ackid;b.disabled=true;try{await patch("orders",id,{ackAt:Date.now(),ackBy:S.me});delete ALERT.last[id];alertTick()}catch(err){b.disabled=false;toast(err.message||"Error")}};
+    document.body.appendChild(box)}
+  const sig=list.map(o=>o.id).join();if(box.dataset.sig===sig)return;box.dataset.sig=sig;
+  box.innerHTML=`<div style="background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:20px;padding:18px;max-width:420px;width:100%;max-height:85vh;overflow:auto" dir="${S.lang==="ar"?"rtl":"ltr"}"><h2 style="margin:0 0 12px">🔔 ${t("ackNew")}</h2>
+   ${list.map(o=>`<div style="display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)"><div style="flex:1"><b>${esc(iname(o))}</b> ${o.kind==="special"?"":qchip({...o,from:""})}<div class="sub" style="font-size:.9rem">${esc(nm(o.from))}${o.kind==="special"&&(o.reqDate||o.time)?" · "+(o.reqDate?fmtDate(o.reqDate):"")+(o.time?" 🕒 "+esc(o.time):""):""}${o.note?"<br>"+esc(o.note):""}</div></div><button class="btn grad" data-ackid="${esc(o.id)}">${t("ackBtn")}</button></div>`).join("")}</div>`}
+function alertTick(){if(!S.me){ALERT.last={};renderAlert([]);return}
+  const list=pendingAck();renderAlert(list);
+  const now=Date.now();let ring=false;for(const o of list){if(!ALERT.last[o.id]||now-ALERT.last[o.id]>=300000){ring=true;ALERT.last[o.id]=now}}
+  if(ring){ding();desktopNotify(list)}
+  for(const o of S.orders)if(o.needAck&&o.from===S.me&&o.ackAt&&!ALERT.seen[o.id]){ALERT.seen[o.id]=1;if(now-o.ackAt<86400000){toast("✓ "+nm(o.to)+" "+t("ackToast"));ding()}}}
+setInterval(()=>{try{alertTick()}catch(e){}},15000);
 function spRow(x,o){
   const arrow=S.lang==="ar"?"←":"→";
   return `<div class="urow" style="align-items:flex-start">${o.check?`<button class="btn soft small" data-spdone="${esc(x.id)}" aria-label="${t("markedDone")}">✓</button>`:av(user(x.to),"md")}
    <div class="txt"><div class="name" style="font-size:1.1rem">${esc(x.item)}</div>
-   <div class="meta">${esc(nm(x.from))} ${arrow} <b>${esc(nm(x.to))}</b> · ${fmtDate(x.reqDate||x.createdAt)}</div>${x.note?`<div class="meta">${esc(x.note)}</div>`:""}</div>
+   <div class="meta">${esc(nm(x.from))} ${arrow} <b>${esc(nm(x.to))}</b>${x.reqDate||x.time?" · "+(x.reqDate?fmtDate(x.reqDate):"")+(x.time?" 🕒 "+esc(x.time):""):""}${ackChip(x)}</div>${x.note?`<div class="meta">${esc(x.note)}</div>`:""}</div>
    ${o.del||x.from===S.me?`<button class="x ${S.armed==="sp:"+x.id?"armed":""}" data-spdel="${esc(x.id)}" aria-label="${t("delete")}">×</button>`:""}</div>`}
 Object.assign(T.ar,{spBtn:"مهام خاصة",spBtnSub:"مهام منزلية وغيرها لأحد أفراد العائلة",spMineSub:"المهام الخاصة المطلوبة منك",spTask:"المهمة",spPh:"مثلاً: ترتيب الغرفة، إخراج القمامة",spNote:"ملاحظات (اختياري)",spSent:"مهام أرسلتها",spNone:"لا توجد مهام خاصة",spNoneSub:"عندما يكلّفك أحد بمهمة خاصة ستظهر هنا.",spNeedTask:"اكتب المهمة",spSentTo:"تم إرسال المهمة إلى"});
 Object.assign(T.en,{spBtn:"Special tasks",spBtnSub:"Household and other tasks for a family member",spMineSub:"Special tasks assigned to you",spTask:"Task",spPh:"e.g. tidy the room, take out the trash",spNote:"Notes (optional)",spSent:"Tasks I sent",spNone:"No special tasks",spNoneSub:"When someone gives you a special task, it shows up here.",spNeedTask:"Type the task",spSentTo:"Task sent to"});
@@ -1251,8 +1279,8 @@ document.addEventListener("click",async e=>{
     if(u.pass&&await hash(u.id,($("#curPin").value||"").trim())!==u.pass)return toast(t("pinWrong"));
     await patch("users",u.id,{pass:await hash(u.id,np)});$("#newPin").value="";if($("#curPin"))$("#curPin").value="";toast(t("pinSaved"));render();return}
   if(d.act==="spSend"){const f=S.form;const task=(f.item||"").trim();if(!f.to)return toast(t("needPerson"));if(!task)return toast(t("spNeedTask"));
-    await put("orders",uid(),{kind:"special",item:task,note:(f.note||"").trim(),from:S.me,to:f.to,reqDate:f.date||today(),createdAt:Date.now(),done:false});
-    toast(t("spSentTo")+" "+nm(f.to));S.form={to:f.to,date:f.date};render();return}
+    await put("orders",uid(),{kind:"special",item:task,note:(f.note||"").trim(),from:S.me,to:f.to,reqDate:f.date||"",time:f.time||"",createdAt:Date.now(),done:false,needAck:true});
+    toast(t("spSentTo")+" "+nm(f.to));S.form={to:f.to};render();return}
   if(d.spdone){await patch("orders",d.spdone,{done:true,doneBy:S.me,doneAt:Date.now()});toast(t("markedDone"));render();return}
   if(d.spdel){if(arm("sp:"+d.spdel)){await del("orders",d.spdel);toast(t("deleted"));render()}return}
   if(d.act==="send"){const f=S.form;f.item=(f.item||"").trim();
@@ -1265,7 +1293,7 @@ document.addEventListener("click",async e=>{
     if(f.editId){await patch("orders",f.editId,{qty:qv(f.qty),unit:f.unit||"pc",item:f.item,itemId:findItem(f.item)?.id||"",place:f.place,places:(f.orMode&&(f.alts||[]).length>1)?f.alts:[],to:f.to,reqDate:f.date||today(),photo:f.itemPhoto||""});toast(t("saved"));go(f.ret||"request",{});return}
     if(!findItem(f.item))put("items",uid(),{name:f.item,review:true,by:S.me,createdAt:Date.now(),cat:isAdmin()?(f.newCat||""):"",photo:f.itemPhoto||"",places:f.place?[f.place]:[]}).catch(()=>{});
     else{const ex=findItem(f.item);if(f.place&&!(ex.places||[]).includes(f.place))patch("items",ex.id,{places:[...(ex.places||[]),f.place]}).catch(()=>{})}
-    await put("orders",uid(),{qty:qv(f.qty),unit:f.unit||"pc",item:f.item,itemId:findItem(f.item)?.id||"",place:f.place,places:(f.orMode&&(f.alts||[]).length>1)?f.alts:[],from:S.me,to:f.to,reqDate:f.date||today(),createdAt:Date.now(),done:false,photo:f.itemPhoto||""});
+    await put("orders",uid(),{qty:qv(f.qty),unit:f.unit||"pc",item:f.item,itemId:findItem(f.item)?.id||"",place:f.place,places:(f.orMode&&(f.alts||[]).length>1)?f.alts:[],from:S.me,to:f.to,reqDate:f.date||today(),createdAt:Date.now(),done:false,needAck:true,photo:f.itemPhoto||""});
     toast(t("sent")+" "+nm(f.to));S.form={to:f.to,place:f.place,date:f.date,unit:f.unit,pkView:f.pkView,newCat:f.newCat};render();if($("#item"))$("#item").focus();return}
   if(d.act==="newAppt"){go("apptEdit",{id:uid(),isNew:true,date:today()});return}
   if(d.editappt){const x=S.appts.find(a=>a.id===d.editappt);if(x)go("apptEdit",{...x});return}
@@ -1362,7 +1390,12 @@ var st=null,hidden=false,bar=null,pill=null,bin="",latest="";
 window.__foot=function(){var ve=document.querySelector("#ver");if(ve&&(bin||latest))ve.textContent+=(bin?" · "+bin:"")+(latest?" · ↑"+latest:"")};
 function L(){var l=(typeof S!=="undefined"&&S.lang)||"ar";return TX[l]||TX.ar}
 function ver(a,b){a=String(a).replace(/^v/,"").split(".");b=String(b).replace(/^v/,"").split(".");for(var i=0;i<3;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x>y?1:-1}return 0}
+function notifyOnce(){if(!st||st.state!=="available"||!st.version)return;var k="fs_upd_notified";try{if(localStorage.getItem(k)===st.version)return;localStorage.setItem(k,st.version)}catch(e){}
+ var t=L();try{if(typeof toast==="function")toast("⬆ "+t.n+" ("+st.version+")")}catch(e){}
+ try{if(typeof ding==="function")ding()}catch(e){}
+ try{if(window.Notification){var f=function(){new Notification(t.n,{body:"AlGraoui Family "+st.version+" — "+t.b,silent:true})};if(Notification.permission==="granted")f();else if(Notification.permission==="default")Notification.requestPermission().then(function(p){if(p==="granted")f()})}}catch(e){}}
 function draw(){
+ if(st)notifyOnce();
  if(!st){if(bar){bar.remove();bar=null}if(pill){pill.remove();pill=null}return}
  if(hidden){if(bar){bar.remove();bar=null}
   if(!pill){pill=document.createElement("button");pill.style.cssText="position:fixed;top:10px;inset-inline-end:10px;z-index:9999;border:0;border-radius:999px;padding:8px 14px;font:700 13px Cairo,system-ui,sans-serif;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer";pill.onclick=function(){hidden=false;draw()};document.body.appendChild(pill)}
