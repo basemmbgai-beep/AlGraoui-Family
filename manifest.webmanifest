@@ -1,0 +1,26 @@
+{
+  "name": "AlGraoui Family",
+  "short_name": "AlGraoui",
+  "description": "مهام - عائلة الغراوي",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#2F6FD6",
+  "theme_color": "#2F6FD6",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

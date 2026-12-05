@@ -41,6 +41,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -48,6 +49,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Build APK
         run: |
           mkdir cap && cd cap
@@ -58,12 +62,27 @@ jobs:
           cat > capacitor.config.json <<'JSON'
           {
             "appId": "com.algraoui.familytasks",
-            "appName": "المهام العائلية",
+            "appName": "AlGraoui Family",
             "webDir": "www",
             "server": { "url": "https://basemmbgai-beep.github.io/AlGraoui-Family/" }
           }
           JSON
           npx cap add android
+          # App icon: replace default launcher icons with logo-1024.png
+          pip install --quiet pillow
+          python3 - <<'PY'
+          import os, glob
+          from PIL import Image
+          src = Image.open("../logo-1024.png").convert("RGBA")
+          sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+          res = "android/app/src/main/res"
+          for d, px in sizes.items():
+              img = src.resize((px, px), Image.LANCZOS)
+              for name in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
+                  img.save(f"{res}/mipmap-{d}/{name}")
+          for f in glob.glob(f"{res}/mipmap-anydpi-v26/*.xml"):
+              os.remove(f)
+          PY
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug

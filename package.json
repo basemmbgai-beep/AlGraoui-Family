@@ -19,12 +19,27 @@
   "build": {
     "appId": "com.algraoui.familytasks",
     "productName": "AlGraoui Family",
-    "files": ["main.js", "package.json"],
+    "files": [
+      "main.js",
+      "package.json",
+      "icon.png"
+    ],
     "artifactName": "AlGraoui-Family-Setup-${version}.${ext}",
-    "win": { "target": "nsis" },
-    "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true },
+    "win": {
+      "target": "nsis",
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true
+    },
     "publish": [
-      { "provider": "github", "owner": "basemmbgai-beep", "repo": "AlGraoui-Family" }
+      {
+        "provider": "github",
+        "owner": "basemmbgai-beep",
+        "repo": "AlGraoui-Family"
+      }
     ]
   }
 }

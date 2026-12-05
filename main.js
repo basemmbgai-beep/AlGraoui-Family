@@ -9,7 +9,7 @@ let win;
 function createWindow() {
   win = new BrowserWindow({
     width: 1200, height: 850, minWidth: 420, minHeight: 600,
-    title: 'المهام العائلية', autoHideMenuBar: true,
+    title: 'AlGraoui Family', icon: require('path').join(__dirname, 'icon.png'), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false }
   });
   Menu.setApplicationMenu(null);
