@@ -281,6 +281,11 @@ span.sthumb{cursor:default}.sthumb img{width:100%;height:100%;object-fit:cover}.
 .simchip{border:1.5px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 12px;font:700 .9rem var(--font);cursor:pointer}
 .simchip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .simchip.new{border-style:dashed}
+.when{width:96px!important}
+.when b{font-size:1.5rem!important;letter-spacing:.5px}
+.when .men{font-size:1rem;font-weight:800;line-height:1.15;margin-top:2px}
+.when .mar{font-size:.72rem!important;font-weight:600!important;opacity:.85}
+.when .tpill{margin-top:7px;background:#FFC83D;color:#3a2a00;font-weight:800;font-size:.85rem;padding:3px 12px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 </style>
 </head>
 <body>
@@ -577,11 +582,12 @@ const SCREENS={
   const now=today(),sorted=S.appts.slice().sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
   const up=sorted.filter(x=>x.date>=now),past=sorted.filter(x=>x.date<now).reverse();
   const SYR=["كانون الثاني","شباط","آذار","نيسان","أيار","حزيران","تموز","آب","أيلول","تشرين الأول","تشرين الثاني","كانون الأول"];
+  const ENM=["January","February","March","April","May","June","July","August","September","October","November","December"];
   const NLM=["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
   const row=(x,isPast)=>{const [yy,mm,dd]=String(x.date||"").split("-").map(Number);const mi=(mm||1)-1;const day=dd||"";
    const fullDate=`${day} ${SYR[mi]} / ${day} ${NLM[mi]} ${yy||""}`;
    const pc=placeColor(x.place);
-   return `<div class="appt ${isPast?"past":""}" ${pc?`style="border-inline-start:6px solid ${pc}"`:""}><div class="when" ${pc?`style="background:${pc};color:#fff"`:""}><b>${esc(day)}</b><small>${esc(SYR[mi])}</small><small class="nlm">${esc(NLM[mi])}</small>${x.time?`<small class="tm">${esc(x.time)}</small>`:""}</div>
+   return `<div class="appt ${isPast?"past":""}" ${pc?`style="border-inline-start:6px solid ${pc}"`:""}><div class="when" ${pc?`style="background:${pc};color:#fff"`:""}><b>${esc(day)}-${esc(mm||"")}</b><span class="men">${esc(ENM[mi])}</span><small class="mar">${esc(SYR[mi])}</small>${x.time?`<span class="tpill">${esc(x.time)}</span>`:""}</div>
    <div class="txt"><div class="name">${pc?`<span class="pdot" style="background:${pc}"></span>`:""}${esc(x.place)}</div>${x.address?`<div class="meta">📍 ${esc(x.address)}</div>`:""}<div class="meta">📅 ${esc(fullDate)}${x.time?" · 🕒 "+esc(x.time):""}</div>${x.notes?`<div class="notes">${esc(x.notes)}</div>`:""}</div>
    <div class="tools"><button class="btn soft small" data-editappt="${esc(x.id)}" aria-label="${t("editAppt")}">✎</button><button class="x ${S.armed==="a:"+x.id?"armed":""}" data-delappt="${esc(x.id)}" title="${S.armed==="a:"+x.id?t("confirm"):t("delete")}" aria-label="${t("delete")}">×</button></div></div>`};
   view.innerHTML=`<div class="topline"><h2>${t("appts")}</h2></div>
