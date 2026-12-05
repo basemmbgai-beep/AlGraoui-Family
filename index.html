@@ -448,7 +448,7 @@ function renderHero(){
   h.classList.toggle("has-img",!!c.banner);h.style.backgroundImage=c.banner?`url("${c.banner}")`:"";
   const langs=`<div class="langs" role="group" aria-label="${t("language")}">${["ar","en","nl"].map(l=>`<button data-lang="${l}" class="${S.lang===l?"on":""}">${{ar:"عربي",en:"EN",nl:"NL"}[l]}</button>`).join("")}</div>`;
   h.innerHTML=`<div class="hero-row"><div class="brand"><div class="logo">${c.logo?`<img src="${esc(c.logo)}" alt="">`:`<img src="${IMG_MARK}" alt="AlGraoui Family">`}</div>
-    <div><h1>${esc(c.appName||t("appName"))}</h1><p>مهام - عائلة الغراوي</p></div><span class="vtag" style="margin-inline-start:6px;align-self:flex-start;background:rgba(255,255,255,.22);color:#fff;border-radius:999px;padding:2px 9px;font:700 11px Cairo,system-ui,sans-serif;direction:ltr">V${APP_VERSION}</span></div>${S.screen==="home"?langs:`<button class="upback" data-act="upBack" aria-label="${t("back")}">${S.lang==="ar"?"→":"←"}<span>${t("back")}</span></button>`}</div>`;
+    <div><h1>${esc(c.appName||t("appName"))}</h1><p>مهام - عائلة الغراوي</p></div><span class="vtag" style="margin-inline-start:6px;align-self:flex-start;background:rgba(255,255,255,.22);color:#fff;border-radius:999px;padding:2px 9px;font:700 11px Cairo,system-ui,sans-serif;direction:ltr">V${APP_VERSION}</span></div>${S.screen==="home"?langs:(S.screen==="dash"&&!(isAdmin()||S.sw))?"":`<button class="upback" data-act="upBack" aria-label="${t("back")}">${S.lang==="ar"?"→":"←"}<span>${t("back")}</span></button>`}</div>`;
 }
 
 /* ---------------- screens ---------------- */
@@ -1236,7 +1236,7 @@ document.addEventListener("click",async e=>{
   if(d.act==="pinDel"){S.form.pin=(S.form.pin||"").slice(0,-1);drawPin();return}
   if(d.act==="login"){const u=user(S.form.uid);if(!S.form.pin)return;if(await hash(u.id,S.form.pin)===u.pass){S.me=u.id;rememberMe(u.id);go("dash")}
     else{toast(t("wrongPass"));S.form.pin="";drawPin();const b=$("#pinbox");b.classList.remove("shake");void b.offsetWidth;b.classList.add("shake")}return}
-  if(d.act==="upBack"){const P={pass:"home",dash:"home",request:S.form.editId?(S.form.ret||"dash"):"dash",mine:"dash",mineShop:"mine",mineSpecial:"mine",special:"dash",mydone:"dash",all:"dash",done:"dash",appts:"dash",settings:"dash",users:"settings",shops:"settings",adminpw:"settings",passwords:"settings",appearance:"settings",editUser:isAdmin()&&S.form.id!==S.me?"users":"settings",apptEdit:"appts",apptPlaces:"appts",items:isAdmin()?"dash":"settings",notify:"settings",editItem:"items"};
+  if(d.act==="upBack"){if(S.screen==="dash"&&!(isAdmin()||S.sw))return;const P={pass:"home",dash:"home",request:S.form.editId?(S.form.ret||"dash"):"dash",mine:"dash",mineShop:"mine",mineSpecial:"mine",special:"dash",mydone:"dash",all:"dash",done:"dash",appts:"dash",settings:"dash",users:"settings",shops:"settings",adminpw:"settings",passwords:"settings",appearance:"settings",editUser:isAdmin()&&S.form.id!==S.me?"users":"settings",apptEdit:"appts",apptPlaces:"appts",items:isAdmin()?"dash":"settings",notify:"settings",editItem:"items"};
     const to=P[S.screen]||"dash";if(to==="home"&&S.screen==="dash"){S.sw=false;await forgetMe()}if(to==="home")S.me=null;go(to,to==="request"?{}:S.form);return}
   if(d.act==="switch"){if(!(S.me==="baba"||S.sw))return;const run=()=>{S.sw=true;S.me=null;go("home")};if(adminLocked())askAdminPass(run);else run();return}
   if(d.act==="logout"){S.adminOK=false;S.fixShown=false;S.sw=false;await forgetMe();S.me=null;go("home");return}
