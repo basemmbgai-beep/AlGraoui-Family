@@ -1383,8 +1383,8 @@ function draw(){
 window.__updRedraw=draw;
 if(window.graouiDesktop){window.graouiDesktop.onUpdate(function(d){st=d;if(d.state!=="available")hidden=false;draw()})}
 else{
- var m=/AlGraouiApp\/([\d.]+)/.exec(navigator.userAgent||"");
- if(m){var cur=m[1],chk=function(){fetch("https://api.github.com/repos/"+REPO+"/releases/latest").then(function(r){return r.json()}).then(function(j){if(j&&j.tag_name&&ver(j.tag_name,cur)>0){st={state:"available",version:j.tag_name.replace(/^v/,""),apk:true};draw()}}).catch(function(){})};chk();setInterval(chk,3600000)}
+ var ua=navigator.userAgent||"",m=/AlGraouiApp\/([\d.]+)/.exec(ua),cap=!!(window.Capacitor&&(window.Capacitor.isNativePlatform?window.Capacitor.isNativePlatform():window.Capacitor.platform==="android"))||/; wv\)/.test(ua);
+ if(m||cap){var cur=m?m[1]:"0.0.0",chk=function(){fetch("https://api.github.com/repos/"+REPO+"/releases/latest").then(function(r){return r.json()}).then(function(j){if(j&&j.tag_name&&ver(j.tag_name,cur)>0){st={state:"available",version:j.tag_name.replace(/^v/,""),apk:true};draw()}}).catch(function(){})};chk();setInterval(chk,3600000)}
 }
 document.addEventListener("click",function(e){if(e.target&&e.target.closest&&e.target.closest("[data-lang]"))setTimeout(draw,50)});
 })();
